@@ -195,7 +195,7 @@ def quote_order(
         "original_amount_minor": original_amount_minor,
         "discount_amount_minor": discount_amount_minor,
         "platform_fee_amount_minor": 0,
-        "platform_commission_amount_minor": _platform_commission_amount(original_amount_minor),
+        "platform_commission_amount_minor": _platform_commission_amount(payable_amount_minor),
         "payable_amount_minor": payable_amount_minor,
         "payable_display": format_price_amount(
             payable_amount_minor,
@@ -906,7 +906,7 @@ def create_order(
                 },
                 original_price_amount_minor=original_amount_minor,
                 discount_amount_minor=discount_amount_minor,
-                platform_commission_amount_minor=_platform_commission_amount(original_amount_minor),
+                platform_commission_amount_minor=_platform_commission_amount(payable_amount_minor),
                 payable_amount_minor=payable_amount_minor,
                 note=note.strip(),
                 meeting_location_poi_id=str(meeting_location.get("provider_poi_id", ""))[:255],

@@ -137,7 +137,8 @@ def plan_version_payload(version: MembershipPlanVersion) -> dict[str, Any]:
         "status": version.plan.status,
         "status_text": enum_label(MembershipPlan.Status, version.plan.status),
         "sort_order": version.plan.sort_order,
-        "version": version.version_no,
+        "version": version.plan.version,
+        "commercial_version": version.version_no,
     }
 
 
@@ -207,7 +208,7 @@ def _log_membership(
 
 def _current_plan_version(*, plan: MembershipPlan) -> MembershipPlanVersion:
     """读取套餐当前版本；缺失时视为配置数据不完整。"""
-    version = plan.versions.filter(version_no=plan.version).first()
+    version = plan.versions.order_by("-version_no").first()
     if version is None:
         raise _invalid("plan_code", "会员套餐版本配置不完整")
     return version
@@ -237,15 +238,31 @@ class MembershipPurchaseResult:
 
 
 def _get_payment_for_purchase(purchase: MembershipPurchase) -> Any | None:
-    """按支付单号读取会员购买关联支付，不存在时返回空。"""
-    if not purchase.payment_no:
-        return None
+    """读取会员购买关联支付，并兼容支付单创建后购买单尚未回填的恢复场景。"""
     from backend.payments.models import Payment
 
-    return Payment.objects.filter(
-        payment_no=purchase.payment_no,
-        user=purchase.user,
-    ).first()
+    payment = None
+    if purchase.payment_no:
+        payment = Payment.objects.filter(
+            payment_no=purchase.payment_no,
+            user=purchase.user,
+        ).first()
+    if payment is None:
+        payment = Payment.objects.filter(
+            user=purchase.user,
+            business_type=Payment.BusinessType.MEMBERSHIP_PURCHASE,
+            business_no=str(purchase.purchase_no),
+        ).first()
+    if payment is None:
+        payment = Payment.objects.filter(
+            user=purchase.user,
+            order_no=str(purchase.purchase_no),
+        ).first()
+    if payment is not None and not purchase.payment_no:
+        purchase.payment_no = str(payment.payment_no)
+        purchase.version += 1
+        purchase.save(update_fields=["payment_no", "version", "updated_at"])
+    return payment
 
 
 def create_membership_purchase(
@@ -259,6 +276,8 @@ def create_membership_purchase(
     normalized_key = _normalize_idempotency_key(idempotency_key, "membership-purchase")
     if payment_method not in {"BALANCE", "WECHAT_APP", "ALIPAY_APP"}:
         raise _invalid("payment_method", "不支持的支付方式")
+    purchase_created = False
+    purchase_reused = False
     try:
         with transaction.atomic():
             plan = (
@@ -289,54 +308,84 @@ def create_membership_purchase(
                         "会员购买请求与原请求不一致",
                         code=ErrorCode.MEMBERSHIP_IDEMPOTENCY_CONFLICT,
                     )
-                payment = _get_payment_for_purchase(existing)
-                return MembershipPurchaseResult(
-                    purchase=existing,
-                    payment=payment,
-                    payment_action="NONE"
-                    if payment and payment.status == "SUCCESS"
-                    else "NATIVE_PAY",
-                    created=False,
-                    reused=True,
+                purchase = existing
+                purchase_reused = True
+            else:
+                purchase = MembershipPurchase.objects.create(
+                    user=user,
+                    plan=plan,
+                    plan_version=version,
+                    plan_snapshot=_plan_version_snapshot(version),
+                    status=MembershipPurchase.Status.PENDING_PAYMENT,
+                    currency=version.currency,
+                    amount_minor=version.price_amount_minor,
+                    idempotency_key=normalized_key,
+                    request_fingerprint=fingerprint,
                 )
-            purchase = MembershipPurchase.objects.create(
-                user=user,
-                plan=plan,
-                plan_version=version,
-                plan_snapshot=_plan_version_snapshot(version),
-                status=MembershipPurchase.Status.PENDING_PAYMENT,
-                currency=version.currency,
-                amount_minor=version.price_amount_minor,
-                idempotency_key=normalized_key,
-                request_fingerprint=fingerprint,
-            )
-            _log_membership(
-                purchase=purchase,
-                event_type=MembershipStatusLog.EventType.PURCHASE_CREATED,
-                from_status="",
-                to_status=purchase.status,
-                idempotency_key=f"create:{purchase.purchase_no}",
-                reason="创建会员购买单",
-                actor_user_id=user.id,
-            )
+                purchase_created = True
+                _log_membership(
+                    purchase=purchase,
+                    event_type=MembershipStatusLog.EventType.PURCHASE_CREATED,
+                    from_status="",
+                    to_status=purchase.status,
+                    idempotency_key=f"create:{purchase.purchase_no}",
+                    reason="创建会员购买单",
+                    actor_user_id=user.id,
+                )
     except IntegrityError as exc:
         existing = MembershipPurchase.objects.filter(
             user=user,
             idempotency_key=normalized_key,
         ).first()
         if existing is not None:
-            payment = _get_payment_for_purchase(existing)
-            return MembershipPurchaseResult(
-                purchase=existing,
-                payment=payment,
-                payment_action="NONE" if payment and payment.status == "SUCCESS" else "NATIVE_PAY",
-                created=False,
-                reused=True,
-            )
-        raise _conflict(
-            "会员购买请求冲突，请稍后重试",
-            code=ErrorCode.MEMBERSHIP_IDEMPOTENCY_CONFLICT,
-        ) from exc
+            if existing.request_fingerprint != fingerprint:
+                raise _conflict(
+                    "会员购买请求与原请求不一致",
+                    code=ErrorCode.MEMBERSHIP_IDEMPOTENCY_CONFLICT,
+                ) from exc
+            purchase = existing
+            purchase_reused = True
+        else:
+            raise _conflict(
+                "会员购买请求冲突，请稍后重试",
+                code=ErrorCode.MEMBERSHIP_IDEMPOTENCY_CONFLICT,
+            ) from exc
+
+    payment = _get_payment_for_purchase(purchase)
+    if purchase.status == MembershipPurchase.Status.PAID:
+        if payment is None or payment.status != "SUCCESS":
+            raise _conflict("会员购买已完成但支付状态不一致")
+        confirm_membership_payment(payment=payment)
+        purchase.refresh_from_db()
+        return MembershipPurchaseResult(
+            purchase=purchase,
+            payment=payment,
+            payment_action="NONE",
+            created=purchase_created,
+            reused=True,
+        )
+    if payment is not None and payment.status == "SUCCESS":
+        confirm_membership_payment(payment=payment)
+        purchase.refresh_from_db()
+        return MembershipPurchaseResult(
+            purchase=purchase,
+            payment=payment,
+            payment_action="NONE",
+            created=purchase_created,
+            reused=True,
+        )
+    if payment is not None and payment.status == "PENDING" and payment.client_payload:
+        return MembershipPurchaseResult(
+            purchase=purchase,
+            payment=payment,
+            payment_action="NATIVE_PAY",
+            created=purchase_created,
+            reused=True,
+        )
+    if purchase.status != MembershipPurchase.Status.PENDING_PAYMENT:
+        raise _conflict("当前会员购买状态不允许重新发起支付")
+    if payment is not None and payment.status not in {"PENDING", "FAILED"}:
+        raise _conflict("会员购买支付状态不允许重新发起")
 
     from backend.payments.models import Payment
     from backend.payments.services import (
@@ -366,9 +415,10 @@ def create_membership_purchase(
         raise _invalid("payment_method", "不支持的支付方式")
 
     payment = charge_result.payment
-    purchase.payment_no = str(payment.payment_no)
-    purchase.version += 1
-    purchase.save(update_fields=["payment_no", "version", "updated_at"])
+    if purchase.payment_no != str(payment.payment_no):
+        purchase.payment_no = str(payment.payment_no)
+        purchase.version += 1
+        purchase.save(update_fields=["payment_no", "version", "updated_at"])
     if payment.status == Payment.Status.SUCCESS:
         confirm_membership_payment(payment=payment)
         purchase.refresh_from_db()
@@ -376,8 +426,8 @@ def create_membership_purchase(
         purchase=purchase,
         payment=payment,
         payment_action=payment_action,
-        created=True,
-        reused=charge_result.reused,
+        created=purchase_created,
+        reused=purchase_reused or charge_result.reused,
     )
 
 
@@ -749,17 +799,20 @@ def update_membership_plan(
             )
         current_version = _current_plan_version(plan=plan)
         commercial_changed = False
+        configuration_changed = False
         if "name" in payload:
             plan.name = str(payload["name"]).strip()
         if "description" in payload:
             plan.description = str(payload["description"]).strip()
         if "sort_order" in payload:
             plan.sort_order = int(payload["sort_order"])
+            configuration_changed = True
         if "status" in payload:
             status = str(payload["status"]).upper()
             if status not in MembershipPlan.Status.values:
                 raise _invalid("status", "会员套餐状态不存在")
             plan.status = status
+            configuration_changed = True
         new_duration_days = int(payload.get("duration_days", plan.duration_days))
         new_price = int(payload.get("price_amount_minor", plan.price_amount_minor))
         new_currency = str(payload.get("currency", plan.currency)).strip().upper() or plan.currency
@@ -786,7 +839,7 @@ def update_membership_plan(
         plan.currency = new_currency
         plan.benefits = new_benefits
         plan.updated_by = operator.id
-        if commercial_changed:
+        if commercial_changed or configuration_changed:
             plan.version += 1
         plan.save()
         version = current_version

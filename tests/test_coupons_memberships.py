@@ -112,8 +112,10 @@ def test_coupon_discount_order_payment_refund_and_release_lifecycle() -> None:
     assert created is True
     assert quote["discount_amount_minor"] == 3000
     assert quote["payable_amount_minor"] == 3800
+    assert quote["platform_commission_amount_minor"] == 380
     assert result.order.discount_amount_minor == 3000
     assert result.order.payable_amount_minor == 3800
+    assert result.order.platform_commission_amount_minor == 380
     assert repeated.reused is True
     assert repeated.order.id == result.order.id
     redemption = CouponRedemption.objects.get(order_no=str(result.order.order_no))
@@ -319,3 +321,97 @@ def test_membership_purchase_renewal_benefits_and_no_refund() -> None:
             idempotency_key="membership-refund-1",
         )
     assert refund_error.value.machine_code == ErrorCode.PAYMENT_REFUND_NOT_ALLOWED
+
+
+def test_membership_purchase_recovers_after_payment_creation_failure() -> None:
+    """余额不足导致首次支付失败后，同一幂等请求可以继续完成会员购买。"""
+    admin = create_user("membership-retry-admin", is_staff=True)
+    customer = create_user("membership-retry-customer")
+    plan = create_membership_plan(
+        operator=admin,
+        payload={
+            "code": "RETRY",
+            "name": "重试会员套餐",
+            "description": "支付创建失败恢复测试",
+            "duration_days": 30,
+            "currency": "CNY",
+            "price_amount_minor": 2800,
+            "benefits": [],
+        },
+    )
+    update_membership_plan(
+        operator=admin,
+        plan_no=plan["plan_no"],
+        payload={"status": "ACTIVE"},
+        expected_version=plan["version"],
+    )
+
+    with pytest.raises(ApiError) as payment_error:
+        create_membership_purchase(
+            user=customer,
+            plan_code="RETRY",
+            payment_method=Payment.Method.BALANCE,
+            idempotency_key="membership-retry-1",
+        )
+    assert payment_error.value.machine_code == ErrorCode.WALLET_INSUFFICIENT_BALANCE
+
+    purchase = MembershipPurchase.objects.get(user=customer, idempotency_key="membership-retry-1")
+    assert purchase.status == MembershipPurchase.Status.PENDING_PAYMENT
+    assert purchase.payment_no == ""
+
+    from backend.wallets.services import admin_top_up_wallet
+
+    admin_top_up_wallet(
+        target_user=customer,
+        created_by=admin,
+        amount_minor=5000,
+        reason="支付恢复测试余额",
+        idempotency_key="membership-retry-topup",
+    )
+    recovered = create_membership_purchase(
+        user=customer,
+        plan_code="RETRY",
+        payment_method=Payment.Method.BALANCE,
+        idempotency_key="membership-retry-1",
+    )
+
+    assert recovered.created is False
+    assert recovered.reused is True
+    assert recovered.purchase.id == purchase.id
+    assert recovered.purchase.status == MembershipPurchase.Status.PAID
+    assert recovered.payment.status == Payment.Status.SUCCESS
+    assert recovered.payment.business_type == Payment.BusinessType.MEMBERSHIP_PURCHASE
+
+
+def test_membership_plan_configuration_update_advances_optimistic_version() -> None:
+    """状态或排序修改也必须递增配置版本，避免并发管理操作覆盖。"""
+    admin = create_user("membership-version-admin", is_staff=True)
+    plan = create_membership_plan(
+        operator=admin,
+        payload={
+            "code": "VERSIONED",
+            "name": "版本测试套餐",
+            "description": "版本锁测试",
+            "duration_days": 30,
+            "currency": "CNY",
+            "price_amount_minor": 1000,
+            "benefits": [],
+        },
+    )
+    updated = update_membership_plan(
+        operator=admin,
+        plan_no=plan["plan_no"],
+        payload={"status": "ACTIVE", "sort_order": 8},
+        expected_version=plan["version"],
+    )
+
+    assert updated["version"] == plan["version"] + 1
+    assert updated["commercial_version"] == 1
+    with pytest.raises(ApiError) as conflict_error:
+        update_membership_plan(
+            operator=admin,
+            plan_no=plan["plan_no"],
+            payload={"sort_order": 9},
+            expected_version=plan["version"],
+        )
+    assert conflict_error.value.machine_code == ErrorCode.MEMBERSHIP_VERSION_CONFLICT

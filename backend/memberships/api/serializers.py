@@ -19,7 +19,8 @@ class MembershipPlanResponseSerializer(serializers.Serializer):
     status = serializers.CharField(help_text="套餐状态")
     status_text = serializers.CharField(help_text="套餐状态中文含义")
     sort_order = serializers.IntegerField(help_text="套餐展示排序值")
-    version = serializers.IntegerField(help_text="套餐当前版本号")
+    version = serializers.IntegerField(help_text="套餐配置乐观锁版本号")
+    commercial_version = serializers.IntegerField(help_text="套餐商业配置快照版本号")
 
 
 class MembershipPlanListResponseSerializer(serializers.Serializer):

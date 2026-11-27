@@ -13889,10 +13889,14 @@ components:
           description: 套餐展示排序值
         version:
           type: integer
-          description: 套餐当前版本号
+          description: 套餐配置乐观锁版本号
+        commercial_version:
+          type: integer
+          description: 套餐商业配置快照版本号
       required:
       - benefits
       - code
+      - commercial_version
       - currency
       - description
       - duration_days

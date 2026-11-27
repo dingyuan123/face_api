@@ -295,6 +295,7 @@ def _issue_coupon(
         if existing is not None:
             return existing, False
 
+    template = CouponTemplate.objects.select_for_update().get(pk=template.pk)
     if template.per_user_issue_limit > 0:
         user_issued_count = (
             CouponInstance.objects.filter(
@@ -306,8 +307,6 @@ def _issue_coupon(
         )
         if user_issued_count >= template.per_user_issue_limit:
             raise _invalid("template_no", "当前用户已达到该优惠券领取上限")
-
-    template = CouponTemplate.objects.select_for_update().get(pk=template.pk)
     if (
         template.total_issue_limit is not None
         and template.issued_count >= template.total_issue_limit
