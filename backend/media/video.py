@@ -280,6 +280,12 @@ def extract_video_poster(
                         str(input_path),
                         "-frames:v",
                         "1",
+                        "-update",
+                        "1",
+                        "-f",
+                        "image2",
+                        "-vcodec",
+                        "mjpeg",
                         "-q:v",
                         "2",
                         str(output_path),
@@ -292,6 +298,6 @@ def extract_video_poster(
                 raise VideoRemuxError("视频封面截取失败") from exc
             if completed.returncode == 0 and output_path.exists():
                 poster_data = output_path.read_bytes()
-                if poster_data:
+                if poster_data.startswith(b"\xff\xd8\xff"):
                     return poster_data
     raise VideoRemuxError("视频封面截取失败")

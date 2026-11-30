@@ -219,17 +219,24 @@ def _ensure_video_poster(
         ) from exc
     except VideoRemuxError as exc:
         raise ApiError(
-            ErrorCode.MEDIA_UPLOAD_INVALID,
-            ERROR_MESSAGES[ErrorCode.MEDIA_UPLOAD_INVALID],
+            ErrorCode.MEDIA_VIDEO_POSTER_GENERATION_FAILED,
+            ERROR_MESSAGES[ErrorCode.MEDIA_VIDEO_POSTER_GENERATION_FAILED],
             status_code=400,
         ) from exc
     poster_key = f"poster:{hashlib.sha256(video_data).hexdigest()}"[:128]
-    poster_result = upload_image(
-        user=user,
-        purpose=MOMENT_IMAGE,
-        data=poster_data,
-        idempotency_key=poster_key,
-    )
+    try:
+        poster_result = upload_image(
+            user=user,
+            purpose=MOMENT_IMAGE,
+            data=poster_data,
+            idempotency_key=poster_key,
+        )
+    except ApiError as exc:
+        raise ApiError(
+            ErrorCode.MEDIA_VIDEO_POSTER_GENERATION_FAILED,
+            ERROR_MESSAGES[ErrorCode.MEDIA_VIDEO_POSTER_GENERATION_FAILED],
+            status_code=400,
+        ) from exc
     asset.poster_media = poster_result.asset
     asset.save(update_fields=["poster_media"])
 
