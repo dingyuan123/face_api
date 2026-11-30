@@ -45,7 +45,7 @@ class MomentCategory(models.Model):
 
 
 class Moment(models.Model):
-    """服务者图文动态主表。"""
+    """服务者图文或视频动态主表。"""
 
     class Type(models.TextChoices):
         IMAGE_TEXT = "IMAGE_TEXT", "图文"
@@ -89,7 +89,7 @@ class Moment(models.Model):
         max_length=16,
         choices=Type.choices,
         default=Type.IMAGE_TEXT,
-        db_comment="动态类型：当前支持图文，视频预留",
+        db_comment="动态类型：图文或视频",
     )
     content = models.CharField(max_length=2000, db_comment="动态文案")
     cover_media_id = models.CharField(
@@ -176,7 +176,7 @@ class MomentMedia(models.Model):
         max_length=16,
         choices=MediaType.choices,
         default=MediaType.IMAGE,
-        db_comment="媒体类型；当前实现图片",
+        db_comment="媒体类型：图片或视频",
     )
     position = models.PositiveSmallIntegerField(default=0, db_comment="媒体展示顺序")
     created_at = models.DateTimeField(auto_now_add=True, db_comment="媒体关联创建时间")

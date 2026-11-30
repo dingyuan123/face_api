@@ -84,6 +84,7 @@ from backend.catalog.models import (
     ServiceCategory,
     ServiceTag,
 )
+from backend.common.openapi import classify_api_tag
 from backend.content.api.news_serializers import (
     NewsArticleInputSerializer,
     NewsArticleResponseSerializer,
@@ -1004,3 +1005,16 @@ def test_coupon_and_membership_openapi_documents_contracts() -> None:
     assert "coupon_no:" in contract
     assert "discount_amount_minor:" in contract
     assert "$ref: '#/components/schemas/OrderCouponResponse'" in schema
+
+
+def test_openapi_tags_classify_app_and_admin_modules() -> None:
+    """OpenAPI 标签按调用端和业务模块稳定分组。"""
+    assert classify_api_tag("/api/v1/orders/") == "App端｜订单与售后"
+    assert classify_api_tag("/api/v1/membership/plans/") == "App端｜会员"
+    assert classify_api_tag("/api/v1/users/me/password/") == "App端｜账号与安全"
+    assert classify_api_tag("/api/v1/users/{user_public_id}/follow/") == "App端｜动态与社交"
+    assert classify_api_tag("/api/v1/provider-schedule-slots/") == "App端｜服务者工作台"
+    assert classify_api_tag("/admin/v1/users/") == "管理端｜用户管理"
+    assert classify_api_tag("/api/v1/admin/refund-requests/") == "管理端｜订单与售后"
+    assert classify_api_tag("/api/v1/admin/search/trending/") == "管理端｜搜索配置"
+    assert classify_api_tag("/api/v1/health/ready/") == "系统｜健康检查"

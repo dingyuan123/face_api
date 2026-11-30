@@ -41,6 +41,7 @@ Compose 仅用于开发。它的默认密码和密钥不是生产凭据，禁止
 - 测试使用内存 SQLite 和内存缓存，避免单元/基础测试依赖外部服务。
 - PostgreSQL、Redis、Celery 的开发连接地址可由环境变量覆盖。
 - `MEDIA_ROOT` 控制本地媒体目录，`MEDIA_MAX_UPLOAD_BYTES`、图片尺寸和像素限制均通过环境变量配置。
+- 动态视频 faststart 无损重封装依赖 FFmpeg；生产服务器需安装 `ffmpeg`，并通过 `MOMENT_VIDEO_FFMPEG_PATH` 指定可执行文件。非 faststart 视频在工具不可用时返回 503。
 - `MEDIA_URL_SIGNING_KEY` 控制 `display_url` 签名，开发环境使用本地值；生产必须使用独立密钥并支持 `MEDIA_URL_SIGNING_KEY_VERSION` 轮换。
 - `PROFILE_DEFAULT_CITY_CODE`、昵称长度、签名长度和兴趣标签数量控制个人资料规则；首批兴趣标签和城市选项由数据库配置表维护。
 - `PUBLIC_SHARE_BASE_URL` 控制资讯和用户主页公开分享链接；`SHARE_POSTER_*` 控制分享海报品牌、主文案、底部文案和微信分享文案。

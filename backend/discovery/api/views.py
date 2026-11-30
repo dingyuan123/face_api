@@ -117,7 +117,9 @@ class HomeFeedView(APIView):
             sort=request.query_params.get("sort", "RECOMMENDED"),
         )
         page = paginator.paginate_queryset(queryset, request, view=self)
-        return paginator.get_paginated_response(home_feed_payloads(page or [], request))
+        return paginator.get_paginated_response(
+            home_feed_payloads(page or [], request, viewer=request.user)
+        )
 
     @extend_schema(
         summary="按浏览者当前位置获取首页服务者卡片",
@@ -176,7 +178,12 @@ class HomeFeedView(APIView):
         )
         page = paginator.paginate_queryset(queryset, request, view=self)
         return paginator.get_paginated_response(
-            home_feed_payloads(page or [], request, viewer_coordinates=viewer_coordinates)
+            home_feed_payloads(
+                page or [],
+                request,
+                viewer_coordinates=viewer_coordinates,
+                viewer=request.user,
+            )
         )
 
 

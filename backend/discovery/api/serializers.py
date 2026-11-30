@@ -38,6 +38,12 @@ class HomeVerificationSerializer(serializers.Serializer):
     face_status = serializers.CharField(help_text="人脸认证状态")
 
 
+class HomeViewerStateSerializer(serializers.Serializer):
+    """首页服务者卡片当前访问者互动状态。"""
+
+    is_favorited = serializers.BooleanField(help_text="当前访问者是否已收藏该服务者")
+
+
 class HomeFeedItemSerializer(serializers.Serializer):
     """首页服务者卡片。"""
 
@@ -64,6 +70,7 @@ class HomeFeedItemSerializer(serializers.Serializer):
         help_text="前端可直接展示的模糊距离文案；未提供位置时为空",
     )
     rating = serializers.FloatField(allow_null=True, help_text="评分；评价数据未接入时为空")
+    viewer_state = HomeViewerStateSerializer(help_text="当前访问者与服务者的互动状态")
 
 
 class HomeFeedLocationRequestSerializer(serializers.Serializer):

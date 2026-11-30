@@ -24,23 +24,24 @@ class MomentCategoryResponseSerializer(serializers.Serializer):
 
 
 class MomentInputSerializer(serializers.Serializer):
-    """图文动态创建请求。"""
+    """图文或视频动态创建请求。"""
 
-    type = serializers.CharField(
+    type = serializers.ChoiceField(
+        choices=["IMAGE_TEXT", "VIDEO"],
         default="IMAGE_TEXT",
-        help_text="动态类型，当前仅支持 IMAGE_TEXT",
+        help_text="动态类型：IMAGE_TEXT 或 VIDEO",
     )
     category_code = serializers.CharField(help_text="动态内容类目稳定代码")
     content = serializers.CharField(help_text="动态文案，最多 2000 个字符")
     cover_media_id = serializers.CharField(
         required=False,
         allow_null=True,
-        help_text="封面媒体 ID；省略时使用第一张动态图片",
+        help_text="图片动态省略时使用第一张图片；视频动态省略时自动生成视频首帧封面",
     )
     media_ids = serializers.ListField(
         child=serializers.CharField(),
         allow_empty=False,
-        help_text="动态图片媒体 ID，1 到 9 张",
+        help_text="图片动态传 1 到 9 张图片；视频动态只传 1 个 MP4 视频",
     )
     visibility = serializers.CharField(
         default="PUBLIC", help_text="动态可见范围，当前仅支持 PUBLIC"
@@ -62,16 +63,17 @@ class MomentInputSerializer(serializers.Serializer):
 
 
 class MomentUpdateRequestSerializer(serializers.Serializer):
-    """图文动态修改请求。"""
+    """图文或视频动态修改请求。"""
 
     expected_version = serializers.IntegerField(min_value=1, help_text="当前动态版本号")
     category_code = serializers.CharField(
         required=False,
         help_text="动态内容类目稳定代码",
     )
-    type = serializers.CharField(
+    type = serializers.ChoiceField(
+        choices=["IMAGE_TEXT", "VIDEO"],
         required=False,
-        help_text="动态类型，当前仅支持 IMAGE_TEXT",
+        help_text="动态类型：IMAGE_TEXT 或 VIDEO",
     )
     content = serializers.CharField(required=False, help_text="动态文案，最多 2000 个字符")
     cover_media_id = serializers.CharField(
@@ -83,7 +85,7 @@ class MomentUpdateRequestSerializer(serializers.Serializer):
         child=serializers.CharField(),
         required=False,
         allow_empty=False,
-        help_text="动态图片媒体 ID，1 到 9 张",
+        help_text="图片动态传 1 到 9 张图片；视频动态只传 1 个 MP4 视频",
     )
     visibility = serializers.CharField(required=False, help_text="动态可见范围")
     allow_recommend = serializers.BooleanField(

@@ -10,9 +10,11 @@ from rest_framework.test import APIClient
 
 from backend.accounts.models import AuthToken, User
 from backend.accounts.services import _token_raw, hash_token
+from backend.catalog.models import ProviderService, ServiceCategory
 from backend.content.models import Moment
 from backend.media.models import MediaAsset
 from backend.profiles.models import UserProfile
+from backend.providers.models import ProviderProfile
 
 pytestmark = pytest.mark.django_db
 
@@ -122,6 +124,53 @@ def test_follow_and_favorite_are_unique_and_reversible() -> None:
     assert favorited.status_code == repeated_favorite.status_code == 200
     assert unfavorited.status_code == 200
     assert following.json()["data"][0]["followed_user_public_id"] == str(provider.public_id)
+
+
+def test_home_feed_returns_provider_favorite_state() -> None:
+    """首页服务者卡片返回当前登录用户是否已收藏服务者。"""
+    client = APIClient()
+    provider = create_user("home-favorite-provider", provider=True)
+    viewer = create_user("home-favorite-viewer")
+    ProviderProfile.objects.create(
+        user=provider,
+        nickname="首页收藏服务者",
+        signature="欢迎预约",
+        introduction="提供测试服务。",
+    )
+    ProviderService.objects.create(
+        provider_user=provider,
+        category=ServiceCategory.objects.get(code="SPORT"),
+        title="首页收藏测试服务",
+        price_amount_minor=6800,
+        duration_minutes=60,
+        introduction="用于验证首页收藏状态。",
+        cover_media_id=str(uuid.uuid4()),
+        status=ProviderService.Status.ONLINE,
+        request_fingerprint="home-favorite-service",
+    )
+    home_url = reverse("v1:home-feed")
+
+    anonymous_home = client.get(home_url)
+    initial_home = client.get(home_url, **auth_headers(viewer))
+    client.post(
+        reverse("v1:favorites"),
+        {"target_type": "PROVIDER", "target_id": str(provider.public_id)},
+        format="json",
+        **auth_headers(viewer),
+    )
+    favorited_home = client.get(home_url, **auth_headers(viewer))
+    client.delete(
+        reverse("v1:favorites"),
+        {"target_type": "PROVIDER", "target_id": str(provider.public_id)},
+        format="json",
+        **auth_headers(viewer),
+    )
+    unfavorited_home = client.get(home_url, **auth_headers(viewer))
+
+    assert anonymous_home.json()["data"][0]["viewer_state"]["is_favorited"] is False
+    assert initial_home.json()["data"][0]["viewer_state"]["is_favorited"] is False
+    assert favorited_home.json()["data"][0]["viewer_state"]["is_favorited"] is True
+    assert unfavorited_home.json()["data"][0]["viewer_state"]["is_favorited"] is False
 
 
 def test_moment_payload_returns_viewer_interaction_state() -> None:

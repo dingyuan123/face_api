@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: 见面聊后端 API
   version: 0.1.0
-  description: 见面聊模块化后端工程基础接口。业务接口将按模块逐步补充。
+  description: 见面聊后端接口文档。接口按 App端、管理端、系统以及业务模块分组。
 paths:
   /admin/v1/analytics/breakdown/:
     get:
@@ -15,7 +15,7 @@ paths:
           type: string
         description: city/category/service_category/provider/channel
       tags:
-      - admin
+      - 管理端｜数据看板
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -30,7 +30,7 @@ paths:
       operationId: admin_v1_analytics_overview_retrieve
       summary: 平台数据概览
       tags:
-      - admin
+      - 管理端｜数据看板
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -51,7 +51,7 @@ paths:
           type: string
         description: 7d 或 30d
       tags:
-      - admin
+      - 管理端｜数据看板
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -67,7 +67,7 @@ paths:
       description: 管理员操作审计列表。
       summary: 查看管理操作审计
       tags:
-      - admin
+      - 管理端｜角色与审计
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -83,7 +83,7 @@ paths:
       description: 获取管理员登录图形验证码。
       summary: 获取管理员登录验证码
       tags:
-      - admin
+      - 管理端｜登录与安全
       responses:
         '200':
           content:
@@ -97,7 +97,7 @@ paths:
       description: 管理后台账号密码登录。
       summary: 管理后台登录
       tags:
-      - admin
+      - 管理端｜登录与安全
       requestBody:
         content:
           application/json:
@@ -123,7 +123,7 @@ paths:
       description: 撤销当前管理后台会话。
       summary: 管理后台退出
       tags:
-      - admin
+      - 管理端｜登录与安全
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -139,7 +139,7 @@ paths:
       description: 查询当前管理员权限。
       summary: 当前管理员认证信息
       tags:
-      - admin
+      - 管理端｜登录与安全
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -155,7 +155,7 @@ paths:
       description: 管理员忘记密码发送验证码。
       summary: 发送管理员密码重置验证码
       tags:
-      - admin
+      - 管理端｜登录与安全
       requestBody:
         content:
           application/json:
@@ -181,7 +181,7 @@ paths:
       description: 管理员重置密码。
       summary: 重置管理员密码
       tags:
-      - admin
+      - 管理端｜登录与安全
       requestBody:
         content:
           application/json:
@@ -207,7 +207,7 @@ paths:
       description: 轮换管理后台令牌。
       summary: 刷新管理后台令牌
       tags:
-      - admin
+      - 管理端｜登录与安全
       requestBody:
         content:
           application/json:
@@ -254,7 +254,7 @@ paths:
         schema:
           type: string
       tags:
-      - admin
+      - 管理端｜财务与提现
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -270,7 +270,7 @@ paths:
       description: 平台服务者佣金概览。
       summary: 查看平台佣金概览
       tags:
-      - admin
+      - 管理端｜财务与提现
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -292,7 +292,7 @@ paths:
           type: string
         description: 7d 或 30d
       tags:
-      - admin
+      - 管理端｜财务与提现
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -315,7 +315,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜优惠券
       requestBody:
         content:
           application/json:
@@ -343,7 +343,7 @@ paths:
       description: 管理员向指定用户发放优惠券。
       summary: 管理员发放优惠券
       tags:
-      - admin
+      - 管理端｜优惠券
       requestBody:
         content:
           application/json:
@@ -387,7 +387,7 @@ paths:
           type: string
         description: 核销状态筛选
       tags:
-      - admin
+      - 管理端｜优惠券
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -419,7 +419,7 @@ paths:
           type: string
         description: 模板状态筛选
       tags:
-      - admin
+      - 管理端｜优惠券
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -434,7 +434,7 @@ paths:
       description: 管理员查询和创建优惠券模板。
       summary: 创建优惠券模板
       tags:
-      - admin
+      - 管理端｜优惠券
       requestBody:
         content:
           application/json:
@@ -469,7 +469,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜优惠券
       requestBody:
         content:
           application/json:
@@ -496,7 +496,7 @@ paths:
       description: 管理后台经营总览。
       summary: 管理后台总览
       tags:
-      - admin
+      - 管理端｜数据看板
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -512,7 +512,7 @@ paths:
       description: 管理后台待处理事项。
       summary: 查看管理后台待处理事项
       tags:
-      - admin
+      - 管理端｜数据看板
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -534,7 +534,7 @@ paths:
           type: string
         description: 7d 或 30d
       tags:
-      - admin
+      - 管理端｜数据看板
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -550,7 +550,7 @@ paths:
       description: 平台财务总览。
       summary: 查看平台财务总览
       tags:
-      - admin
+      - 管理端｜财务与提现
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -566,7 +566,7 @@ paths:
       description: 查看平台财务内部对账结果。
       summary: 查看平台财务对账
       tags:
-      - admin
+      - 管理端｜财务与提现
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -610,7 +610,7 @@ paths:
         schema:
           type: string
       tags:
-      - admin
+      - 管理端｜财务与提现
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -626,7 +626,7 @@ paths:
       description: 导出平台财务流水 CSV。
       summary: 导出平台财务流水 CSV
       tags:
-      - admin
+      - 管理端｜财务与提现
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -643,7 +643,7 @@ paths:
       description: 管理员查询和创建会员套餐。
       summary: 查询会员套餐配置
       tags:
-      - admin
+      - 管理端｜会员
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -658,7 +658,7 @@ paths:
       description: 管理员查询和创建会员套餐。
       summary: 创建会员套餐
       tags:
-      - admin
+      - 管理端｜会员
       requestBody:
         content:
           application/json:
@@ -693,7 +693,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜会员
       requestBody:
         content:
           application/json:
@@ -736,7 +736,7 @@ paths:
           type: string
         description: 购买状态筛选
       tags:
-      - admin
+      - 管理端｜会员
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -771,7 +771,7 @@ paths:
           type: string
         description: 订单状态
       tags:
-      - admin
+      - 管理端｜订单与售后
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -794,7 +794,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜订单与售后
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -817,7 +817,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜订单与售后
       requestBody:
         content:
           application/json:
@@ -845,7 +845,7 @@ paths:
       description: 导出管理员订单 CSV。
       summary: 导出管理员订单 CSV
       tags:
-      - admin
+      - 管理端｜订单与售后
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -862,7 +862,7 @@ paths:
       description: 查看管理员权限点。
       summary: 查看管理员权限点
       tags:
-      - admin
+      - 管理端｜角色与审计
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -897,7 +897,7 @@ paths:
         schema:
           type: string
       tags:
-      - admin
+      - 管理端｜服务者与服务
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -920,7 +920,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜服务者与服务
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -948,7 +948,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜服务者与服务
       requestBody:
         content:
           application/json:
@@ -993,7 +993,7 @@ paths:
         schema:
           type: string
       tags:
-      - admin
+      - 管理端｜内容与举报
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -1021,7 +1021,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜内容与举报
       requestBody:
         content:
           application/json:
@@ -1049,7 +1049,7 @@ paths:
       description: 查看管理员角色。
       summary: 查看管理员角色
       tags:
-      - admin
+      - 管理端｜角色与审计
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -1066,7 +1066,7 @@ paths:
       description: 查看管理员角色。
       summary: 创建管理员角色
       tags:
-      - admin
+      - 管理端｜角色与审计
       requestBody:
         content:
           application/json:
@@ -1101,7 +1101,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜角色与审计
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -1123,7 +1123,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜角色与审计
       requestBody:
         content:
           application/json:
@@ -1156,7 +1156,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜角色与审计
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -1180,7 +1180,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜角色与审计
       requestBody:
         content:
           user_public_id:
@@ -1208,7 +1208,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜角色与审计
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -1238,7 +1238,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜角色与审计
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -1262,7 +1262,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜角色与审计
       requestBody:
         content:
           application/json:
@@ -1290,7 +1290,7 @@ paths:
       description: 管理员敏感词列表和创建。
       summary: 查看敏感词
       tags:
-      - admin
+      - 管理端｜内容与举报
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -1305,7 +1305,7 @@ paths:
       description: 管理员敏感词列表和创建。
       summary: 创建敏感词
       tags:
-      - admin
+      - 管理端｜内容与举报
       requestBody:
         content:
           application/json:
@@ -1339,7 +1339,7 @@ paths:
           type: integer
         required: true
       tags:
-      - admin
+      - 管理端｜内容与举报
       requestBody:
         content:
           application/json:
@@ -1371,7 +1371,7 @@ paths:
           type: integer
         required: true
       tags:
-      - admin
+      - 管理端｜内容与举报
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -1387,7 +1387,7 @@ paths:
       operationId: admin_v1_settings_announcements_retrieve
       summary: 查看公告
       tags:
-      - admin
+      - 管理端｜系统设置
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -1401,7 +1401,7 @@ paths:
       operationId: admin_v1_settings_announcements_create
       summary: 创建公告
       tags:
-      - admin
+      - 管理端｜系统设置
       requestBody:
         content:
           application/json:
@@ -1435,7 +1435,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜系统设置
       requestBody:
         content:
           application/json:
@@ -1461,7 +1461,7 @@ paths:
       operationId: admin_v1_settings_basic_retrieve
       summary: 查看基础系统设置
       tags:
-      - admin
+      - 管理端｜系统设置
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -1475,7 +1475,7 @@ paths:
       operationId: admin_v1_settings_basic_partial_update
       summary: 修改基础系统设置
       tags:
-      - admin
+      - 管理端｜系统设置
       requestBody:
         content:
           application/json:
@@ -1501,7 +1501,7 @@ paths:
       operationId: admin_v1_settings_cities_retrieve
       summary: 查看城市配置
       tags:
-      - admin
+      - 管理端｜系统设置
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -1515,7 +1515,7 @@ paths:
       operationId: admin_v1_settings_cities_create
       summary: 创建城市配置
       tags:
-      - admin
+      - 管理端｜系统设置
       requestBody:
         content:
           application/json:
@@ -1547,7 +1547,7 @@ paths:
           type: string
         required: true
       tags:
-      - admin
+      - 管理端｜系统设置
       requestBody:
         content:
           application/json:
@@ -1578,7 +1578,7 @@ paths:
           type: string
         required: true
       tags:
-      - admin
+      - 管理端｜系统设置
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -1593,7 +1593,7 @@ paths:
       operationId: admin_v1_settings_commission_rules_retrieve
       summary: 查看佣金规则
       tags:
-      - admin
+      - 管理端｜系统设置
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -1607,7 +1607,7 @@ paths:
       operationId: admin_v1_settings_commission_rules_partial_update
       summary: 修改佣金规则
       tags:
-      - admin
+      - 管理端｜系统设置
       requestBody:
         content:
           application/json:
@@ -1632,7 +1632,7 @@ paths:
       operationId: admin_v1_settings_commission_rules_destroy
       summary: 停用公告
       tags:
-      - admin
+      - 管理端｜系统设置
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -1648,7 +1648,7 @@ paths:
       description: 管理后台公司简介和营业执照资料维护接口。
       summary: 查看公司简介和营业执照
       tags:
-      - admin
+      - 管理端｜系统设置
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -1670,7 +1670,7 @@ paths:
           type: string
         description: 重复保存同一公司资料时使用的幂等键
       tags:
-      - admin
+      - 管理端｜系统设置
       requestBody:
         content:
           application/json:
@@ -1703,7 +1703,7 @@ paths:
           type: string
         description: 重复上传同一营业执照时使用的幂等键
       tags:
-      - admin
+      - 管理端｜系统设置
       requestBody:
         content:
           multipart/form-data:
@@ -1733,7 +1733,7 @@ paths:
       operationId: admin_v1_settings_service_categories_retrieve
       summary: 查看服务类目配置
       tags:
-      - admin
+      - 管理端｜系统设置
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -1747,7 +1747,7 @@ paths:
       operationId: admin_v1_settings_service_categories_create
       summary: 创建服务类目配置
       tags:
-      - admin
+      - 管理端｜系统设置
       requestBody:
         content:
           application/json:
@@ -1779,7 +1779,7 @@ paths:
           type: string
         required: true
       tags:
-      - admin
+      - 管理端｜系统设置
       requestBody:
         content:
           application/json:
@@ -1810,7 +1810,7 @@ paths:
           type: string
         required: true
       tags:
-      - admin
+      - 管理端｜系统设置
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -1825,7 +1825,7 @@ paths:
       operationId: admin_v1_support_faqs_list
       summary: 查看常见问题
       tags:
-      - admin
+      - 管理端｜客服工单
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -1841,7 +1841,7 @@ paths:
       operationId: admin_v1_support_faqs_create
       summary: 创建常见问题
       tags:
-      - admin
+      - 管理端｜客服工单
       requestBody:
         content:
           application/json:
@@ -1874,7 +1874,7 @@ paths:
           type: integer
         required: true
       tags:
-      - admin
+      - 管理端｜客服工单
       requestBody:
         content:
           application/json:
@@ -1905,7 +1905,7 @@ paths:
           type: integer
         required: true
       tags:
-      - admin
+      - 管理端｜客服工单
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -1920,7 +1920,7 @@ paths:
       operationId: admin_v1_support_tickets_retrieve
       summary: 查看客服工单
       tags:
-      - admin
+      - 管理端｜客服工单
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -1947,7 +1947,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜客服工单
       requestBody:
         content:
           application/json:
@@ -1981,7 +1981,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜客服工单
       requestBody:
         content:
           application/json:
@@ -2015,7 +2015,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜客服工单
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -2036,7 +2036,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜客服工单
       requestBody:
         content:
           application/json:
@@ -2084,7 +2084,7 @@ paths:
           type: string
         description: 账号状态
       tags:
-      - admin
+      - 管理端｜用户管理
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -2107,7 +2107,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜用户管理
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -2135,7 +2135,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜用户管理
       requestBody:
         content:
           application/json:
@@ -2178,7 +2178,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜用户管理
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -2201,7 +2201,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜用户管理
       requestBody:
         content:
           application/json:
@@ -2249,7 +2249,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜用户管理
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -2272,7 +2272,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜用户管理
       requestBody:
         content:
           application/json:
@@ -2325,7 +2325,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜用户管理
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -2361,7 +2361,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜用户管理
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -2397,7 +2397,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜用户管理
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -2433,7 +2433,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜用户管理
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -2462,7 +2462,7 @@ paths:
         schema:
           type: string
       tags:
-      - admin
+      - 管理端｜财务与提现
       security:
       - AdminBearerTokenAuth: []
       responses:
@@ -2490,7 +2490,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - admin
+      - 管理端｜财务与提现
       requestBody:
         content:
           application/json:
@@ -2517,7 +2517,7 @@ paths:
     get:
       operationId: v1_retrieve
       tags:
-      - v1
+      - App端｜平台概览
       responses:
         '200':
           content:
@@ -2532,7 +2532,7 @@ paths:
       description: 校验验证码和四项条件后清理个人资料、动态、收藏、关注及登录绑定；交易、支付、退款、安全、聊天和审计记录依法保留或匿名化。
       summary: 确认注销账号
       tags:
-      - v1
+      - App端｜账号与安全
       requestBody:
         content:
           application/json:
@@ -2561,7 +2561,7 @@ paths:
         true。
       summary: 检查账号注销条件
       tags:
-      - v1
+      - App端｜账号与安全
       security:
       - BearerTokenAuth: []
       responses:
@@ -2583,7 +2583,7 @@ paths:
           type: string
         description: 重复发送同一验证码时使用的幂等键
       tags:
-      - v1
+      - App端｜账号与安全
       security:
       - BearerTokenAuth: []
       responses:
@@ -2613,7 +2613,7 @@ paths:
           type: string
         description: 认证状态筛选
       tags:
-      - v1
+      - 管理端｜实名与入驻
       security:
       - BearerTokenAuth: []
       responses:
@@ -2643,7 +2643,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - 管理端｜实名与入驻
       requestBody:
         content:
           application/json:
@@ -2671,7 +2671,7 @@ paths:
       description: 管理员查看和创建地点快捷关键词配置接口。
       summary: 管理地点快捷关键词
       tags:
-      - v1
+      - 管理端｜地址搜索配置
       security:
       - BearerTokenAuth: []
       responses:
@@ -2686,7 +2686,7 @@ paths:
       description: 管理员查看和创建地点快捷关键词配置接口。
       summary: 创建地点快捷关键词
       tags:
-      - v1
+      - 管理端｜地址搜索配置
       requestBody:
         content:
           application/json:
@@ -2721,7 +2721,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - 管理端｜地址搜索配置
       requestBody:
         content:
           application/json:
@@ -2760,7 +2760,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - 管理端｜地址搜索配置
       security:
       - BearerTokenAuth: []
       responses:
@@ -2802,7 +2802,7 @@ paths:
           type: string
         description: 动态状态
       tags:
-      - v1
+      - 管理端｜内容与举报
       security:
       - BearerTokenAuth: []
       responses:
@@ -2825,7 +2825,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - 管理端｜内容与举报
       security:
       - BearerTokenAuth: []
       responses:
@@ -2848,7 +2848,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - 管理端｜内容与举报
       requestBody:
         content:
           application/json:
@@ -2883,7 +2883,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - 管理端｜内容与举报
       requestBody:
         content:
           application/json:
@@ -2932,7 +2932,7 @@ paths:
           type: string
         description: 资讯状态
       tags:
-      - v1
+      - 管理端｜资讯管理
       security:
       - BearerTokenAuth: []
       responses:
@@ -2947,7 +2947,7 @@ paths:
       description: 管理员资讯列表和创建草稿。
       summary: 创建资讯草稿
       tags:
-      - v1
+      - 管理端｜资讯管理
       requestBody:
         content:
           application/json:
@@ -2982,7 +2982,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - 管理端｜资讯管理
       security:
       - BearerTokenAuth: []
       responses:
@@ -3004,7 +3004,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - 管理端｜资讯管理
       requestBody:
         content:
           application/json:
@@ -3037,7 +3037,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - 管理端｜资讯管理
       security:
       - BearerTokenAuth: []
       responses:
@@ -3061,7 +3061,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - 管理端｜资讯管理
       requestBody:
         content:
           application/json:
@@ -3096,7 +3096,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - 管理端｜资讯管理
       requestBody:
         content:
           application/json:
@@ -3124,7 +3124,7 @@ paths:
       description: 管理员外部资讯来源列表和创建。
       summary: 获取资讯来源
       tags:
-      - v1
+      - 管理端｜资讯管理
       security:
       - BearerTokenAuth: []
       responses:
@@ -3141,7 +3141,7 @@ paths:
       description: 管理员外部资讯来源列表和创建。
       summary: 创建资讯来源
       tags:
-      - v1
+      - 管理端｜资讯管理
       requestBody:
         content:
           application/json:
@@ -3175,7 +3175,7 @@ paths:
           type: string
         required: true
       tags:
-      - v1
+      - 管理端｜资讯管理
       requestBody:
         content:
           application/json:
@@ -3202,7 +3202,7 @@ paths:
       description: 管理员一键获取最新资讯。
       summary: 同步外部最新资讯
       tags:
-      - v1
+      - 管理端｜资讯管理
       requestBody:
         content:
           application/json:
@@ -3236,7 +3236,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - 管理端｜资讯管理
       security:
       - BearerTokenAuth: []
       responses:
@@ -3264,7 +3264,7 @@ paths:
         schema:
           type: integer
       tags:
-      - v1
+      - 管理端｜服务者与服务
       security:
       - BearerTokenAuth: []
       responses:
@@ -3285,7 +3285,7 @@ paths:
           type: string
         required: true
       tags:
-      - v1
+      - 管理端｜服务者与服务
       security:
       - BearerTokenAuth: []
       responses:
@@ -3306,7 +3306,7 @@ paths:
           type: string
         required: true
       tags:
-      - v1
+      - 管理端｜服务者与服务
       requestBody:
         content:
           application/json:
@@ -3339,7 +3339,7 @@ paths:
           type: string
         required: true
       tags:
-      - v1
+      - 管理端｜服务者与服务
       requestBody:
         content:
           application/json:
@@ -3398,7 +3398,7 @@ paths:
           type: string
         description: 服务状态筛选
       tags:
-      - v1
+      - 管理端｜服务者与服务
       security:
       - BearerTokenAuth: []
       responses:
@@ -3421,7 +3421,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - 管理端｜服务者与服务
       security:
       - BearerTokenAuth: []
       responses:
@@ -3444,7 +3444,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - 管理端｜服务者与服务
       requestBody:
         content:
           application/json:
@@ -3479,7 +3479,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - 管理端｜服务者与服务
       requestBody:
         content:
           application/json:
@@ -3507,7 +3507,7 @@ paths:
       description: 管理员查询和创建奖励政策版本。
       summary: 查看奖励政策版本
       tags:
-      - v1
+      - 管理端｜推广奖励
       security:
       - BearerTokenAuth: []
       responses:
@@ -3524,7 +3524,7 @@ paths:
       description: 管理员查询和创建奖励政策版本。
       summary: 创建奖励政策版本
       tags:
-      - v1
+      - 管理端｜推广奖励
       requestBody:
         content:
           application/json:
@@ -3559,7 +3559,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - 管理端｜推广奖励
       security:
       - BearerTokenAuth: []
       responses:
@@ -3594,7 +3594,7 @@ paths:
           type: string
         description: 风险状态
       tags:
-      - v1
+      - 管理端｜推广奖励
       security:
       - BearerTokenAuth: []
       responses:
@@ -3625,7 +3625,7 @@ paths:
           type: string
         description: 奖励状态
       tags:
-      - v1
+      - 管理端｜推广奖励
       security:
       - BearerTokenAuth: []
       responses:
@@ -3653,7 +3653,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - 管理端｜推广奖励
       requestBody:
         content:
           application/json:
@@ -3688,7 +3688,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - 管理端｜推广奖励
       requestBody:
         content:
           application/json:
@@ -3732,7 +3732,7 @@ paths:
           type: string
         description: 退款申请状态
       tags:
-      - v1
+      - 管理端｜订单与售后
       security:
       - BearerTokenAuth: []
       responses:
@@ -3755,7 +3755,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - 管理端｜订单与售后
       requestBody:
         content:
           application/json:
@@ -3790,7 +3790,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - 管理端｜订单与售后
       requestBody:
         content:
           application/json:
@@ -3825,7 +3825,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - 管理端｜订单与售后
       requestBody:
         content:
           application/json:
@@ -3853,7 +3853,7 @@ paths:
       description: 管理员查看和创建热门搜索配置接口。
       summary: 管理热门搜索配置
       tags:
-      - v1
+      - 管理端｜搜索配置
       security:
       - BearerTokenAuth: []
       responses:
@@ -3868,7 +3868,7 @@ paths:
       description: 管理员查看和创建热门搜索配置接口。
       summary: 创建人工热门搜索
       tags:
-      - v1
+      - 管理端｜搜索配置
       requestBody:
         content:
           application/json:
@@ -3903,7 +3903,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - 管理端｜搜索配置
       requestBody:
         content:
           application/json:
@@ -3930,7 +3930,7 @@ paths:
       description: 管理员写入开发测试余额。
       summary: 为指定用户创建测试余额
       tags:
-      - v1
+      - 管理端｜财务与提现
       requestBody:
         content:
           application/json:
@@ -3974,7 +3974,7 @@ paths:
           type: string
         description: 提现状态筛选
       tags:
-      - v1
+      - 管理端｜财务与提现
       security:
       - BearerTokenAuth: []
       responses:
@@ -4002,7 +4002,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - 管理端｜财务与提现
       requestBody:
         content:
           application/json:
@@ -4042,7 +4042,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - 管理端｜财务与提现
       requestBody:
         content:
           application/json:
@@ -4082,7 +4082,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - 管理端｜财务与提现
       requestBody:
         content:
           application/json:
@@ -4116,7 +4116,7 @@ paths:
           type: string
         description: 同一请求重复提交时使用的幂等键; 发送验证码和登录接口支持。
       tags:
-      - v1
+      - App端｜账号与安全
       requestBody:
         content:
           application/json:
@@ -4148,7 +4148,7 @@ paths:
           type: string
         description: 同一请求重复提交时使用的幂等键; 发送验证码和登录接口支持。
       tags:
-      - v1
+      - App端｜账号与安全
       requestBody:
         content:
           application/json:
@@ -4174,7 +4174,7 @@ paths:
       description: 撤销当前会话的访问/刷新令牌; 不影响其他设备会话。令牌撤销后重复请求会返回 401, 但不会产生额外副作用。
       summary: 退出当前登录会话
       tags:
-      - v1
+      - App端｜账号与安全
       security:
       - BearerTokenAuth: []
       responses:
@@ -4196,7 +4196,7 @@ paths:
           type: string
         description: 重复安全写请求使用的幂等键
       tags:
-      - v1
+      - App端｜账号与安全
       requestBody:
         content:
           application/json:
@@ -4228,7 +4228,7 @@ paths:
           type: string
         description: 同一请求重复提交时使用的幂等键; 发送验证码和登录接口支持。
       tags:
-      - v1
+      - App端｜账号与安全
       requestBody:
         content:
           application/json:
@@ -4260,7 +4260,7 @@ paths:
           type: string
         description: 重复安全写请求使用的幂等键
       tags:
-      - v1
+      - App端｜账号与安全
       requestBody:
         content:
           application/json:
@@ -4285,7 +4285,7 @@ paths:
       operationId: v1_auth_refresh_create
       summary: 轮换访问令牌和刷新令牌
       tags:
-      - v1
+      - App端｜账号与安全
       requestBody:
         content:
           application/json:
@@ -4317,7 +4317,7 @@ paths:
           type: string
         description: 同一请求重复提交时使用的幂等键; 发送验证码和登录接口支持。
       tags:
-      - v1
+      - App端｜账号与安全
       requestBody:
         content:
           application/json:
@@ -4349,7 +4349,7 @@ paths:
           type: string
         description: 同一请求重复提交时使用的幂等键; 发送验证码和登录接口支持。
       tags:
-      - v1
+      - App端｜账号与安全
       requestBody:
         content:
           application/json:
@@ -4382,7 +4382,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜动态与社交
       security:
       - BearerTokenAuth: []
       responses:
@@ -4399,7 +4399,7 @@ paths:
       description: 返回公司全称、公司简介和营业执照短期图片地址；不返回管理员、版本、存储路径或账户敏感信息。
       summary: 查询公开公司简介和营业执照
       tags:
-      - v1
+      - App端｜公开信息
       responses:
         '200':
           content:
@@ -4424,7 +4424,7 @@ paths:
           type: integer
         description: 每页数量，默认 20，最大 100
       tags:
-      - v1
+      - App端｜订单聊天
       security:
       - BearerTokenAuth: []
       responses:
@@ -4447,7 +4447,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜订单聊天
       security:
       - BearerTokenAuth: []
       responses:
@@ -4485,7 +4485,7 @@ paths:
           type: integer
         description: 每页数量，默认 20，最大 100
       tags:
-      - v1
+      - App端｜订单聊天
       security:
       - BearerTokenAuth: []
       responses:
@@ -4507,7 +4507,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜订单聊天
       requestBody:
         content:
           application/json:
@@ -4542,7 +4542,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜订单聊天
       requestBody:
         content:
           application/json:
@@ -4576,7 +4576,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜优惠券
       requestBody:
         content:
           application/json:
@@ -4625,7 +4625,7 @@ paths:
           type: string
         description: AVAILABLE、USED、EXPIRED 或 ALL，默认 AVAILABLE
       tags:
-      - v1
+      - App端｜优惠券
       security:
       - BearerTokenAuth: []
       responses:
@@ -4648,7 +4648,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜优惠券
       security:
       - BearerTokenAuth: []
       responses:
@@ -4671,7 +4671,7 @@ paths:
           type: string
         description: 同一请求重复提交时使用的幂等键; 发送验证码和登录接口支持。
       tags:
-      - v1
+      - 系统｜开发辅助
       requestBody:
         content:
           application/json:
@@ -4704,7 +4704,7 @@ paths:
         description: PROVIDER_INCOME 或 REFERRAL_REWARD
         required: true
       tags:
-      - v1
+      - App端｜支付与钱包
       security:
       - BearerTokenAuth: []
       responses:
@@ -4737,7 +4737,7 @@ paths:
           type: integer
         description: 每页数量
       tags:
-      - v1
+      - App端｜支付与钱包
       security:
       - BearerTokenAuth: []
       responses:
@@ -4770,7 +4770,7 @@ paths:
           type: integer
         description: 每页数量
       tags:
-      - v1
+      - App端｜支付与钱包
       security:
       - BearerTokenAuth: []
       responses:
@@ -4786,7 +4786,7 @@ paths:
       description: 收藏或取消收藏目标。
       summary: 收藏目标
       tags:
-      - v1
+      - App端｜动态与社交
       requestBody:
         content:
           application/json:
@@ -4813,7 +4813,7 @@ paths:
       description: 收藏或取消收藏目标。
       summary: 取消收藏目标
       tags:
-      - v1
+      - App端｜动态与社交
       security:
       - BearerTokenAuth: []
       responses:
@@ -4828,7 +4828,7 @@ paths:
       operationId: v1_health_live_retrieve
       summary: 进程存活检查
       tags:
-      - v1
+      - 系统｜健康检查
       responses:
         '200':
           content:
@@ -4842,7 +4842,7 @@ paths:
       operationId: v1_health_ready_retrieve
       summary: 依赖就绪检查
       tags:
-      - v1
+      - 系统｜健康检查
       responses:
         '200':
           content:
@@ -4890,7 +4890,7 @@ paths:
           type: string
         description: RECOMMENDED/NEWEST/PRICE_ASC/PRICE_DESC
       tags:
-      - v1
+      - App端｜首页与搜索
       responses:
         '200':
           content:
@@ -4916,7 +4916,7 @@ paths:
         schema:
           type: integer
       tags:
-      - v1
+      - App端｜首页与搜索
       requestBody:
         content:
           application/json:
@@ -4944,7 +4944,7 @@ paths:
       description: 查询当前用户实名认证状态。
       summary: 查询我的实名认证
       tags:
-      - v1
+      - App端｜入驻与实名
       security:
       - BearerTokenAuth: []
       responses:
@@ -4960,7 +4960,7 @@ paths:
       description: 不执行人脸认证；姓名、身份证号和照片进入人工审核。
       summary: 提交实名认证资料
       tags:
-      - v1
+      - App端｜入驻与实名
       requestBody:
         content:
           application/json:
@@ -5028,7 +5028,7 @@ paths:
           type: integer
         description: 搜索半径，单位为米
       tags:
-      - v1
+      - App端｜地址搜索
       security:
       - BearerTokenAuth: []
       responses:
@@ -5044,7 +5044,7 @@ paths:
       description: 登录用户获取地点快捷搜索关键词接口。
       summary: 获取地点快捷搜索关键词
       tags:
-      - v1
+      - App端｜地址搜索
       security:
       - BearerTokenAuth: []
       responses:
@@ -5060,7 +5060,7 @@ paths:
       description: 当前用户收藏列表。
       summary: 查看我的收藏
       tags:
-      - v1
+      - App端｜个人中心
       security:
       - BearerTokenAuth: []
       responses:
@@ -5078,7 +5078,7 @@ paths:
       description: 当前用户关注列表。
       summary: 查看我关注的用户
       tags:
-      - v1
+      - App端｜个人中心
       security:
       - BearerTokenAuth: []
       responses:
@@ -5112,7 +5112,7 @@ paths:
           type: string
         description: ALL、PENDING 或 REVIEWED，默认 ALL
       tags:
-      - v1
+      - App端｜个人中心
       security:
       - BearerTokenAuth: []
       responses:
@@ -5134,7 +5134,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜媒体资源
       security:
       - BearerTokenAuth: []
       responses:
@@ -5176,7 +5176,7 @@ paths:
         description: 服务端生成的短期访问签名
         required: true
       tags:
-      - v1
+      - App端｜媒体资源
       responses:
         '200':
           content:
@@ -5188,8 +5188,8 @@ paths:
   /api/v1/media/uploads/:
     post:
       operationId: v1_media_uploads_create
-      description: 开发阶段保存到服务端本地存储并移除图片 EXIF; 后续可通过存储适配器切换到 OSS/COS。
-      summary: 上传服务者申请图片
+      description: 图片会移除 EXIF，动态视频校验 MP4 结构和时长；后续可通过存储适配器切换到 OSS/COS。
+      summary: 上传图片或动态视频
       parameters:
       - in: header
         name: Idempotency-Key
@@ -5197,7 +5197,7 @@ paths:
           type: string
         description: 重复上传同一文件时使用的幂等键。
       tags:
-      - v1
+      - App端｜媒体资源
       requestBody:
         content:
           multipart/form-data:
@@ -5228,7 +5228,7 @@ paths:
       description: 普通用户查询会员中心状态和权益。
       summary: 查询我的会员状态
       tags:
-      - v1
+      - App端｜会员
       security:
       - BearerTokenAuth: []
       responses:
@@ -5244,7 +5244,7 @@ paths:
       description: 普通用户查询可购买会员套餐。
       summary: 查询会员套餐
       tags:
-      - v1
+      - App端｜会员
       security:
       - BearerTokenAuth: []
       responses:
@@ -5271,7 +5271,7 @@ paths:
           type: integer
         description: 每页数量
       tags:
-      - v1
+      - App端｜会员
       security:
       - BearerTokenAuth: []
       responses:
@@ -5286,7 +5286,7 @@ paths:
       description: 普通用户查询购买历史和发起会员购买。
       summary: 购买或续费会员
       tags:
-      - v1
+      - App端｜会员
       requestBody:
         content:
           application/json:
@@ -5327,7 +5327,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜会员
       security:
       - BearerTokenAuth: []
       responses:
@@ -5350,7 +5350,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜订单聊天
       security:
       - BearerTokenAuth: []
       responses:
@@ -5366,7 +5366,7 @@ paths:
       description: 查看当前用户聊天未读汇总。
       summary: 聊天未读汇总
       tags:
-      - v1
+      - App端｜订单聊天
       security:
       - BearerTokenAuth: []
       responses:
@@ -5382,7 +5382,7 @@ paths:
       description: 凭证只使用一次且很快过期；连接地址为 /ws/messages/?ticket=...。
       summary: 获取实时聊天连接凭证
       tags:
-      - v1
+      - App端｜订单聊天
       security:
       - BearerTokenAuth: []
       responses:
@@ -5398,7 +5398,7 @@ paths:
       description: 动态内容类目配置查询接口。
       summary: 获取动态内容类目
       tags:
-      - v1
+      - App端｜首页与搜索
       responses:
         '200':
           content:
@@ -5445,7 +5445,7 @@ paths:
           type: string
         description: RECOMMENDED/FOLLOWING/NEARBY
       tags:
-      - v1
+      - App端｜动态与社交
       responses:
         '200':
           content:
@@ -5466,7 +5466,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜动态与社交
       responses:
         '200':
           content:
@@ -5487,7 +5487,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜动态与社交
       security:
       - BearerTokenAuth: []
       responses:
@@ -5511,7 +5511,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜动态与社交
       requestBody:
         content:
           application/json:
@@ -5546,7 +5546,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜动态与社交
       security:
       - BearerTokenAuth: []
       responses:
@@ -5568,7 +5568,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜动态与社交
       security:
       - BearerTokenAuth: []
       responses:
@@ -5616,7 +5616,7 @@ paths:
           type: string
         description: RECOMMENDED/FOLLOWING/NEARBY
       tags:
-      - v1
+      - App端｜动态与社交
       responses:
         '200':
           content:
@@ -5666,7 +5666,7 @@ paths:
           type: integer
         description: 每页数量，1 到 100
       tags:
-      - v1
+      - App端｜资讯
       responses:
         '200':
           content:
@@ -5687,7 +5687,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜资讯
       responses:
         '200':
           content:
@@ -5708,7 +5708,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜资讯
       responses:
         '200':
           content:
@@ -5722,7 +5722,7 @@ paths:
       description: 资讯类目配置只读接口。
       summary: 获取资讯类目
       tags:
-      - v1
+      - App端｜资讯
       responses:
         '200':
           content:
@@ -5749,7 +5749,7 @@ paths:
           type: string
         description: 订单状态筛选
       tags:
-      - v1
+      - App端｜订单与售后
       security:
       - BearerTokenAuth: []
       responses:
@@ -5766,7 +5766,7 @@ paths:
       description: 用户订单列表和预约下单接口。
       summary: 创建预约订单
       tags:
-      - v1
+      - App端｜订单与售后
       requestBody:
         content:
           application/json:
@@ -5801,7 +5801,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜订单与售后
       security:
       - BearerTokenAuth: []
       responses:
@@ -5829,7 +5829,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜订单与售后
       requestBody:
         content:
           application/json:
@@ -5864,7 +5864,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜订单与售后
       requestBody:
         content:
           application/json:
@@ -5899,7 +5899,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜订单与售后
       security:
       - BearerTokenAuth: []
       responses:
@@ -5922,7 +5922,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜订单与售后
       requestBody:
         content:
           application/json:
@@ -5957,7 +5957,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜订单与售后
       security:
       - BearerTokenAuth: []
       responses:
@@ -5981,7 +5981,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜订单与售后
       requestBody:
         content:
           application/json:
@@ -6022,7 +6022,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜订单与售后
       requestBody:
         content:
           application/json:
@@ -6057,7 +6057,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜订单与售后
       security:
       - BearerTokenAuth: []
       responses:
@@ -6079,7 +6079,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜订单与售后
       requestBody:
         content:
           application/json:
@@ -6107,7 +6107,7 @@ paths:
       description: 下单前按小时价格计算预约金额。
       summary: 计算下单前金额
       tags:
-      - v1
+      - App端｜订单与售后
       requestBody:
         content:
           application/json:
@@ -6141,7 +6141,7 @@ paths:
           type: string
         description: USER 用户订单或 PROVIDER 服务者订单，默认 USER
       tags:
-      - v1
+      - App端｜订单与售后
       security:
       - BearerTokenAuth: []
       responses:
@@ -6164,7 +6164,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜支付与钱包
       security:
       - BearerTokenAuth: []
       responses:
@@ -6180,7 +6180,7 @@ paths:
       description: 当前用户收款方式查询和创建。
       summary: 查询我的收款方式
       tags:
-      - v1
+      - App端｜支付与钱包
       security:
       - BearerTokenAuth: []
       responses:
@@ -6201,7 +6201,7 @@ paths:
           type: string
         description: 重复绑定请求幂等键
       tags:
-      - v1
+      - App端｜支付与钱包
       requestBody:
         content:
           application/json:
@@ -6242,7 +6242,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜支付与钱包
       requestBody:
         content:
           application/json:
@@ -6277,7 +6277,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜支付与钱包
       requestBody:
         content:
           application/json:
@@ -6305,7 +6305,7 @@ paths:
       description: 查询可选城市代码配置。
       summary: 获取可选城市代码
       tags:
-      - v1
+      - App端｜首页与搜索
       responses:
         '200':
           content:
@@ -6321,7 +6321,7 @@ paths:
       description: 查询可选兴趣标签配置。
       summary: 获取可选兴趣标签
       tags:
-      - v1
+      - App端｜首页与搜索
       responses:
         '200':
           content:
@@ -6344,7 +6344,7 @@ paths:
         description: 创建服务者申请时用于重复请求去重。
         required: true
       tags:
-      - v1
+      - App端｜入驻与实名
       requestBody:
         content:
           application/json:
@@ -6377,7 +6377,7 @@ paths:
       operationId: v1_provider_applications_me_retrieve
       summary: 查询当前用户的服务者申请
       tags:
-      - v1
+      - App端｜入驻与实名
       security:
       - BearerTokenAuth: []
       responses:
@@ -6392,7 +6392,7 @@ paths:
       description: 必须携带当前申请 version 作为 expected_version, 防止覆盖他人或并发修改。
       summary: 修改被拒绝或已取消申请并重新提交
       tags:
-      - v1
+      - App端｜入驻与实名
       requestBody:
         content:
           application/json:
@@ -6425,7 +6425,7 @@ paths:
           type: string
         description: 统计周期：7d 或 30d，默认 7d
       tags:
-      - v1
+      - App端｜服务者工作台
       security:
       - BearerTokenAuth: []
       responses:
@@ -6457,7 +6457,7 @@ paths:
           type: string
         description: 动态状态筛选
       tags:
-      - v1
+      - App端｜服务者工作台
       security:
       - BearerTokenAuth: []
       responses:
@@ -6478,7 +6478,7 @@ paths:
           type: string
         description: 创建动态重复请求幂等键
       tags:
-      - v1
+      - App端｜服务者工作台
       requestBody:
         content:
           application/json:
@@ -6513,7 +6513,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜服务者工作台
       security:
       - BearerTokenAuth: []
       responses:
@@ -6535,7 +6535,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜服务者工作台
       requestBody:
         content:
           application/json:
@@ -6568,7 +6568,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜服务者工作台
       security:
       - BearerTokenAuth: []
       responses:
@@ -6592,7 +6592,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜服务者工作台
       requestBody:
         content:
           application/json:
@@ -6620,7 +6620,7 @@ paths:
       description: 返回动态可挂载的服务者服务。
       summary: 获取动态可挂载服务
       tags:
-      - v1
+      - App端｜服务者工作台
       security:
       - BearerTokenAuth: []
       responses:
@@ -6638,7 +6638,7 @@ paths:
       description: 服务者资料标签配置查询接口。
       summary: 获取服务者资料标签
       tags:
-      - v1
+      - App端｜首页与搜索
       responses:
         '200':
           content:
@@ -6654,7 +6654,7 @@ paths:
       description: 服务类目配置查询接口。
       summary: 获取服务类目
       tags:
-      - v1
+      - App端｜首页与搜索
       responses:
         '200':
           content:
@@ -6670,7 +6670,7 @@ paths:
       description: 服务标签配置查询接口。
       summary: 获取服务标签
       tags:
-      - v1
+      - App端｜首页与搜索
       responses:
         '200':
           content:
@@ -6686,7 +6686,7 @@ paths:
       description: 服务者资料查询和修改接口。
       summary: 查询当前服务者资料
       tags:
-      - v1
+      - App端｜服务者与服务
       security:
       - BearerTokenAuth: []
       responses:
@@ -6701,7 +6701,7 @@ paths:
       description: 支持创建和局部修改；使用 expected_version 防止并发覆盖。
       summary: 修改当前服务者资料
       tags:
-      - v1
+      - App端｜服务者与服务
       requestBody:
         content:
           application/json:
@@ -6759,7 +6759,7 @@ paths:
           type: integer
         description: 1 到 5 星筛选
       tags:
-      - v1
+      - App端｜服务者工作台
       security:
       - BearerTokenAuth: []
       responses:
@@ -6782,7 +6782,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜服务者工作台
       security:
       - BearerTokenAuth: []
       responses:
@@ -6805,7 +6805,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜服务者工作台
       requestBody:
         content:
           application/json:
@@ -6839,7 +6839,7 @@ paths:
       description: 服务者预约时段管理。
       summary: 查询服务者预约时段
       tags:
-      - v1
+      - App端｜服务者工作台
       security:
       - BearerTokenAuth: []
       responses:
@@ -6856,7 +6856,7 @@ paths:
       description: 服务者预约时段管理。
       summary: 创建服务者预约时段
       tags:
-      - v1
+      - App端｜服务者工作台
       requestBody:
         content:
           application/json:
@@ -6891,7 +6891,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜服务者工作台
       security:
       - BearerTokenAuth: []
       responses:
@@ -6914,7 +6914,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜服务者工作台
       requestBody:
         content:
           application/json:
@@ -6941,7 +6941,7 @@ paths:
       description: 批量设置工作日、周末或全部日期排期。
       summary: 批量设置排期
       tags:
-      - v1
+      - App端｜服务者工作台
       requestBody:
         content:
           application/json:
@@ -7002,7 +7002,7 @@ paths:
           default: MONTH
         description: 视图：MONTH 月历、WEEK 周历、CUSTOM 自定义范围
       tags:
-      - v1
+      - App端｜服务者工作台
       security:
       - BearerTokenAuth: []
       responses:
@@ -7031,7 +7031,7 @@ paths:
           default: Asia/Shanghai
         description: 排期时区，IANA 时区名称，默认 Asia/Shanghai
       tags:
-      - v1
+      - App端｜服务者工作台
       security:
       - BearerTokenAuth: []
       responses:
@@ -7047,7 +7047,7 @@ paths:
       description: 服务者周排期规则管理。
       summary: 查询周排期规则
       tags:
-      - v1
+      - App端｜服务者工作台
       security:
       - BearerTokenAuth: []
       responses:
@@ -7064,7 +7064,7 @@ paths:
       description: 服务者周排期规则管理。
       summary: 创建周排期规则
       tags:
-      - v1
+      - App端｜服务者工作台
       requestBody:
         content:
           application/json:
@@ -7098,7 +7098,7 @@ paths:
           type: integer
         required: true
       tags:
-      - v1
+      - App端｜服务者工作台
       requestBody:
         content:
           application/json:
@@ -7130,7 +7130,7 @@ paths:
           type: integer
         required: true
       tags:
-      - v1
+      - App端｜服务者工作台
       security:
       - BearerTokenAuth: []
       responses:
@@ -7162,7 +7162,7 @@ paths:
           type: string
         description: 服务状态筛选
       tags:
-      - v1
+      - App端｜服务者与服务
       security:
       - BearerTokenAuth: []
       responses:
@@ -7183,7 +7183,7 @@ paths:
           type: string
         description: 创建服务重复请求幂等键
       tags:
-      - v1
+      - App端｜服务者与服务
       requestBody:
         content:
           application/json:
@@ -7218,7 +7218,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜服务者与服务
       security:
       - BearerTokenAuth: []
       responses:
@@ -7240,7 +7240,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜服务者与服务
       requestBody:
         content:
           application/json:
@@ -7273,7 +7273,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜服务者与服务
       security:
       - BearerTokenAuth: []
       responses:
@@ -7297,7 +7297,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜服务者与服务
       requestBody:
         content:
           application/json:
@@ -7332,7 +7332,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜服务者与服务
       requestBody:
         content:
           application/json:
@@ -7367,7 +7367,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜服务者与服务
       requestBody:
         content:
           application/json:
@@ -7395,7 +7395,7 @@ paths:
       description: 服务者登录后更新、查询和撤销当前模糊位置。
       summary: 查询服务者位置状态
       tags:
-      - v1
+      - App端｜服务者工作台
       security:
       - BearerTokenAuth: []
       responses:
@@ -7410,7 +7410,7 @@ paths:
       description: 服务者登录后更新、查询和撤销当前模糊位置。
       summary: 更新服务者当前位置
       tags:
-      - v1
+      - App端｜服务者工作台
       requestBody:
         content:
           application/json:
@@ -7437,7 +7437,7 @@ paths:
       description: 服务者登录后更新、查询和撤销当前模糊位置。
       summary: 撤销服务者位置共享
       tags:
-      - v1
+      - App端｜服务者工作台
       security:
       - BearerTokenAuth: []
       responses:
@@ -7460,7 +7460,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜服务者与服务
       responses:
         '200':
           content:
@@ -7512,7 +7512,7 @@ paths:
           default: Asia/Shanghai
         description: 查询时区，IANA 时区名称
       tags:
-      - v1
+      - App端｜服务者与服务
       responses:
         '200':
           content:
@@ -7535,7 +7535,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜服务者与服务
       responses:
         '200':
           content:
@@ -7551,7 +7551,7 @@ paths:
       description: 查询当前用户分享赚钱页总览。
       summary: 获取我的分享赚钱总览
       tags:
-      - v1
+      - App端｜分享推广
       security:
       - BearerTokenAuth: []
       responses:
@@ -7583,7 +7583,7 @@ paths:
           type: string
         description: 奖励状态筛选
       tags:
-      - v1
+      - App端｜分享推广
       security:
       - BearerTokenAuth: []
       responses:
@@ -7599,7 +7599,7 @@ paths:
       description: 查询当前用户奖励状态汇总。
       summary: 获取我的奖励汇总
       tags:
-      - v1
+      - App端｜分享推广
       security:
       - BearerTokenAuth: []
       responses:
@@ -7616,7 +7616,7 @@ paths:
       description: 按渠道生成当前用户的分享链接。
       summary: 生成分享链接
       tags:
-      - v1
+      - App端｜分享推广
       requestBody:
         content:
           application/json:
@@ -7651,7 +7651,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜分享推广
       responses:
         '200':
           content:
@@ -7666,7 +7666,7 @@ paths:
       description: 记录匿名分享链接访问，不执行注册绑定。
       summary: 记录分享链接访问
       tags:
-      - v1
+      - App端｜分享推广
       requestBody:
         content:
           application/json:
@@ -7698,7 +7698,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜订单与售后
       requestBody:
         content:
           application/json:
@@ -7726,7 +7726,7 @@ paths:
       description: 用户提交内容举报。
       summary: 提交内容举报
       tags:
-      - v1
+      - App端｜内容与举报
       requestBody:
         content:
           application/json:
@@ -7754,7 +7754,7 @@ paths:
       description: 评价标签配置查询。
       summary: 获取评价标签
       tags:
-      - v1
+      - App端｜首页与搜索
       responses:
         '200':
           content:
@@ -7777,7 +7777,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜评价
       requestBody:
         content:
           application/json:
@@ -7817,7 +7817,7 @@ paths:
           type: integer
         description: 每个分组预览数量，1 到 5
       tags:
-      - v1
+      - App端｜首页与搜索
       responses:
         '200':
           content:
@@ -7848,7 +7848,7 @@ paths:
           type: integer
         description: 每页数量，1 到 100
       tags:
-      - v1
+      - App端｜首页与搜索
       responses:
         '200':
           content:
@@ -7879,7 +7879,7 @@ paths:
           type: integer
         description: 每页数量，1 到 100
       tags:
-      - v1
+      - App端｜首页与搜索
       responses:
         '200':
           content:
@@ -7910,7 +7910,7 @@ paths:
           type: integer
         description: 每页数量，1 到 100
       tags:
-      - v1
+      - App端｜首页与搜索
       responses:
         '200':
           content:
@@ -7930,7 +7930,7 @@ paths:
           type: integer
         description: 返回数量，1 到 50
       tags:
-      - v1
+      - App端｜首页与搜索
       responses:
         '200':
           content:
@@ -7951,7 +7951,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜服务者与服务
       responses:
         '200':
           content:
@@ -7964,7 +7964,7 @@ paths:
       operationId: v1_support_faqs_list
       summary: 查看常见问题
       tags:
-      - v1
+      - App端｜客服工单
       security:
       - BearerTokenAuth: []
       responses:
@@ -7981,7 +7981,7 @@ paths:
       operationId: support_ticket_list
       summary: 查看我的客服工单
       tags:
-      - v1
+      - App端｜客服工单
       security:
       - BearerTokenAuth: []
       responses:
@@ -7995,7 +7995,7 @@ paths:
       operationId: support_ticket_create
       summary: 创建客服工单
       tags:
-      - v1
+      - App端｜客服工单
       requestBody:
         content:
           application/json:
@@ -8029,7 +8029,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜客服工单
       security:
       - BearerTokenAuth: []
       responses:
@@ -8051,7 +8051,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜客服工单
       security:
       - BearerTokenAuth: []
       responses:
@@ -8072,7 +8072,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜客服工单
       requestBody:
         content:
           application/json:
@@ -8107,7 +8107,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜动态与社交
       security:
       - BearerTokenAuth: []
       responses:
@@ -8129,7 +8129,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜动态与社交
       security:
       - BearerTokenAuth: []
       responses:
@@ -8144,7 +8144,7 @@ paths:
       operationId: v1_users_me_retrieve
       summary: 获取当前登录会话
       tags:
-      - v1
+      - App端｜个人中心
       security:
       - BearerTokenAuth: []
       responses:
@@ -8160,7 +8160,7 @@ paths:
       description: 同一身份重复提交幂等成功; 已选择后不能通过该接口切换身份。
       summary: 选择首次登录身份
       tags:
-      - v1
+      - App端｜个人中心
       requestBody:
         content:
           application/json:
@@ -8194,7 +8194,7 @@ paths:
           type: string
         description: 重复安全写请求使用的幂等键
       tags:
-      - v1
+      - App端｜账号与安全
       requestBody:
         content:
           application/json:
@@ -8228,7 +8228,7 @@ paths:
           type: string
         description: 重复安全写请求使用的幂等键
       tags:
-      - v1
+      - App端｜账号与安全
       security:
       - BearerTokenAuth: []
       responses:
@@ -8250,7 +8250,7 @@ paths:
           type: string
         description: 同一请求重复提交时使用的幂等键; 发送验证码和登录接口支持。
       tags:
-      - v1
+      - App端｜账号与安全
       requestBody:
         content:
           application/json:
@@ -8284,7 +8284,7 @@ paths:
           type: string
         description: 重复安全写请求使用的幂等键
       tags:
-      - v1
+      - App端｜账号与安全
       requestBody:
         content:
           application/json:
@@ -8312,7 +8312,7 @@ paths:
       description: 成功后保留当前设备并撤销其他设备登录令牌。
       summary: 确认更换绑定手机号
       tags:
-      - v1
+      - App端｜账号与安全
       requestBody:
         content:
           application/json:
@@ -8340,7 +8340,7 @@ paths:
       description: 当前用户个人资料查询和修改接口。
       summary: 查询当前用户个人资料
       tags:
-      - v1
+      - App端｜个人中心
       security:
       - BearerTokenAuth: []
       responses:
@@ -8355,7 +8355,7 @@ paths:
       description: 支持局部修改；使用 expected_version 防止并发覆盖，相同内容重复提交不改变版本。
       summary: 修改当前用户个人资料
       tags:
-      - v1
+      - App端｜个人中心
       requestBody:
         content:
           application/json:
@@ -8382,7 +8382,7 @@ paths:
       description: 查询当前账号密码、登录方式和安全操作能力。
       summary: 查看账号安全信息
       tags:
-      - v1
+      - App端｜账号与安全
       security:
       - BearerTokenAuth: []
       responses:
@@ -8398,7 +8398,7 @@ paths:
       description: 返回海报文案、个人安全资料、主视觉媒体和公开分享链接；不返回令牌或敏感身份信息。
       summary: 获取个人分享海报数据
       tags:
-      - v1
+      - App端｜分享推广
       security:
       - BearerTokenAuth: []
       responses:
@@ -8414,7 +8414,7 @@ paths:
       description: 我的页面订单、收藏和关注数量查询接口。
       summary: 获取我的页面数量汇总
       tags:
-      - v1
+      - App端｜个人中心
       security:
       - BearerTokenAuth: []
       responses:
@@ -8430,7 +8430,7 @@ paths:
       description: 当前用户钱包余额查询。
       summary: 查询钱包余额
       tags:
-      - v1
+      - App端｜支付与钱包
       security:
       - BearerTokenAuth: []
       responses:
@@ -8446,7 +8446,7 @@ paths:
       description: 当前用户钱包流水查询。
       summary: 查询钱包流水
       tags:
-      - v1
+      - App端｜支付与钱包
       security:
       - BearerTokenAuth: []
       responses:
@@ -8480,7 +8480,7 @@ paths:
           type: string
         description: 提现状态筛选
       tags:
-      - v1
+      - App端｜支付与钱包
       security:
       - BearerTokenAuth: []
       responses:
@@ -8501,7 +8501,7 @@ paths:
           type: string
         description: 重复提现申请幂等键
       tags:
-      - v1
+      - App端｜支付与钱包
       requestBody:
         content:
           application/json:
@@ -8547,7 +8547,7 @@ paths:
           format: uuid
         required: true
       tags:
-      - v1
+      - App端｜支付与钱包
       requestBody:
         content:
           application/json:
@@ -8714,22 +8714,6 @@ components:
       - can_reset_password
       - has_password
       - phone_masked
-    AccountTypeEnum:
-      enum:
-      - PROVIDER_INCOME
-      - REFERRAL_REWARD
-      type: string
-      description: |-
-        * `PROVIDER_INCOME` - PROVIDER_INCOME
-        * `REFERRAL_REWARD` - REFERRAL_REWARD
-    Action457Enum:
-      enum:
-      - BLOCK
-      - REVIEW
-      type: string
-      description: |-
-        * `BLOCK` - BLOCK
-        * `REVIEW` - REVIEW
     AdminActionRequestRequest:
       type: object
       description: 管理员状态写操作请求。
@@ -8898,8 +8882,12 @@ components:
           minLength: 1
           description: 公告正文
         status:
-          allOf:
-          - $ref: '#/components/schemas/AdminAnnouncementRequestStatusEnum'
+          enum:
+          - DRAFT
+          - PUBLISHED
+          - DISABLED
+          type: string
+          x-spec-enum-id: b559de45f9f9df51
           description: |-
             公告状态
 
@@ -8920,16 +8908,6 @@ components:
       required:
       - content
       - title
-    AdminAnnouncementRequestStatusEnum:
-      enum:
-      - DRAFT
-      - PUBLISHED
-      - DISABLED
-      type: string
-      description: |-
-        * `DRAFT` - DRAFT
-        * `PUBLISHED` - PUBLISHED
-        * `DISABLED` - DISABLED
     AdminAnnouncementResponse:
       type: object
       description: 公告响应。
@@ -9420,8 +9398,10 @@ components:
           description: 优惠券使用说明
           maxLength: 500
         discount_type:
-          allOf:
-          - $ref: '#/components/schemas/DiscountTypeEnum'
+          enum:
+          - FIXED_AMOUNT
+          type: string
+          x-spec-enum-id: 9ee00205acc35be7
           default: FIXED_AMOUNT
           description: |-
             优惠类型，当前仅支持固定金额
@@ -9443,8 +9423,14 @@ components:
           default: 0
           description: 最低消费门槛，单位为分
         scope_type:
-          allOf:
-          - $ref: '#/components/schemas/ScopeTypeEnum'
+          enum:
+          - ALL
+          - CITY
+          - SERVICE_CATEGORY
+          - SERVICE
+          - PROVIDER
+          type: string
+          x-spec-enum-id: 3fdb61f32d1890a1
           default: ALL
           description: |-
             适用范围类型
@@ -9459,8 +9445,11 @@ components:
           description: 适用城市、类目、服务或服务者代码
           maxLength: 100
         validity_type:
-          allOf:
-          - $ref: '#/components/schemas/ValidityTypeEnum'
+          enum:
+          - FIXED_PERIOD
+          - ISSUE_RELATIVE
+          type: string
+          x-spec-enum-id: 42027596d43d5006
           default: FIXED_PERIOD
           description: |-
             有效期类型
@@ -9493,8 +9482,13 @@ components:
           default: 1
           description: 单用户领取上限，0 表示不限制
         status:
-          allOf:
-          - $ref: '#/components/schemas/Status216Enum'
+          enum:
+          - DRAFT
+          - ACTIVE
+          - PAUSED
+          - ENDED
+          type: string
+          x-spec-enum-id: 216fbdc9d5123129
           default: DRAFT
           description: |-
             模板状态
@@ -10643,8 +10637,12 @@ components:
           minLength: 1
           description: 热门搜索展示词，最多 100 个字符
         display_status:
-          allOf:
-          - $ref: '#/components/schemas/DisplayStatusEnum'
+          enum:
+          - ACTIVE
+          - HIDDEN
+          - BLOCKED
+          type: string
+          x-spec-enum-id: 33e296c972b2a37a
           default: ACTIVE
           description: |-
             初始展示状态：展示、下线或屏蔽
@@ -10670,8 +10668,11 @@ components:
           type: string
           description: 热门搜索展示词
         hot_type:
-          allOf:
-          - $ref: '#/components/schemas/HotTypeEnum'
+          enum:
+          - AUTO
+          - MANUAL
+          type: string
+          x-spec-enum-id: 3d08383e00fbba58
           description: |-
             热门来源：自动热度或人工配置
 
@@ -10693,8 +10694,12 @@ components:
           format: uuid
           description: 热门搜索配置 UUID
         display_status:
-          allOf:
-          - $ref: '#/components/schemas/DisplayStatusEnum'
+          enum:
+          - ACTIVE
+          - HIDDEN
+          - BLOCKED
+          type: string
+          x-spec-enum-id: 33e296c972b2a37a
           description: |-
             展示状态：展示、下线或屏蔽
 
@@ -10733,8 +10738,11 @@ components:
           type: string
           description: 热门搜索展示词
         hot_type:
-          allOf:
-          - $ref: '#/components/schemas/HotTypeEnum'
+          enum:
+          - AUTO
+          - MANUAL
+          type: string
+          x-spec-enum-id: 3d08383e00fbba58
           description: |-
             热门来源：自动热度或人工配置
 
@@ -10756,8 +10764,12 @@ components:
           format: uuid
           description: 热门搜索配置 UUID
         display_status:
-          allOf:
-          - $ref: '#/components/schemas/DisplayStatusEnum'
+          enum:
+          - ACTIVE
+          - HIDDEN
+          - BLOCKED
+          type: string
+          x-spec-enum-id: 33e296c972b2a37a
           description: |-
             展示状态：展示、下线或屏蔽
 
@@ -10807,8 +10819,11 @@ components:
           type: string
           description: 热门搜索展示词
         hot_type:
-          allOf:
-          - $ref: '#/components/schemas/HotTypeEnum'
+          enum:
+          - AUTO
+          - MANUAL
+          type: string
+          x-spec-enum-id: 3d08383e00fbba58
           description: |-
             热门来源：自动热度或人工配置
 
@@ -10830,8 +10845,12 @@ components:
           format: uuid
           description: 热门搜索配置 UUID
         display_status:
-          allOf:
-          - $ref: '#/components/schemas/DisplayStatusEnum'
+          enum:
+          - ACTIVE
+          - HIDDEN
+          - BLOCKED
+          type: string
+          x-spec-enum-id: 33e296c972b2a37a
           description: |-
             展示状态：展示、下线或屏蔽
 
@@ -11815,36 +11834,6 @@ components:
       required:
       - identity_token
       - nonce
-    CategoryEnum:
-      enum:
-      - ORDER
-      - REFUND
-      - ACCOUNT
-      - CONTENT
-      - FEEDBACK
-      - OTHER
-      type: string
-      description: |-
-        * `ORDER` - ORDER
-        * `REFUND` - REFUND
-        * `ACCOUNT` - ACCOUNT
-        * `CONTENT` - CONTENT
-        * `FEEDBACK` - FEEDBACK
-        * `OTHER` - OTHER
-    ChannelEnum:
-      enum:
-      - WECHAT
-      - MOMENTS
-      - POSTER
-      - SYSTEM
-      - OTHER
-      type: string
-      description: |-
-        * `WECHAT` - WECHAT
-        * `MOMENTS` - MOMENTS
-        * `POSTER` - POSTER
-        * `SYSTEM` - SYSTEM
-        * `OTHER` - OTHER
     ChatOrderSummary:
       type: object
       description: 聊天会话关联订单的安全摘要。
@@ -11980,8 +11969,13 @@ components:
       description: 用户提交内容举报。
       properties:
         target_type:
-          allOf:
-          - $ref: '#/components/schemas/ContentReportCreateRequestTargetTypeEnum'
+          enum:
+          - MOMENT
+          - NEWS
+          - USER
+          - SERVICE
+          type: string
+          x-spec-enum-id: 50167cacc3483717
           description: |-
             举报对象类型
 
@@ -12010,18 +12004,6 @@ components:
       - reason
       - target_id
       - target_type
-    ContentReportCreateRequestTargetTypeEnum:
-      enum:
-      - MOMENT
-      - NEWS
-      - USER
-      - SERVICE
-      type: string
-      description: |-
-        * `MOMENT` - MOMENT
-        * `NEWS` - NEWS
-        * `USER` - USER
-        * `SERVICE` - SERVICE
     ContentReportListResponse:
       type: object
       description: 举报分页响应。
@@ -12272,14 +12254,6 @@ components:
       - unread_count
       - updated_at
       - version
-    CoordinateSystemEnum:
-      enum:
-      - GCJ02
-      - WGS84
-      type: string
-      description: |-
-        * `GCJ02` - GCJ02
-        * `WGS84` - WGS84
     CouponClaimRequestRequest:
       type: object
       description: 用户领取优惠券请求。
@@ -12531,21 +12505,6 @@ components:
       required:
       - password
       - phone
-    DiscountTypeEnum:
-      enum:
-      - FIXED_AMOUNT
-      type: string
-      description: '* `FIXED_AMOUNT` - FIXED_AMOUNT'
-    DisplayStatusEnum:
-      enum:
-      - ACTIVE
-      - HIDDEN
-      - BLOCKED
-      type: string
-      description: |-
-        * `ACTIVE` - ACTIVE
-        * `HIDDEN` - HIDDEN
-        * `BLOCKED` - BLOCKED
     EarningAccountResponse:
       type: object
       description: 服务者收入或普通用户推广收益账户汇总。
@@ -12766,8 +12725,13 @@ components:
       description: 收藏请求。
       properties:
         target_type:
-          allOf:
-          - $ref: '#/components/schemas/FavoriteRequestTargetTypeEnum'
+          enum:
+          - PROVIDER
+          - SERVICE
+          - MOMENT
+          - NEWS
+          type: string
+          x-spec-enum-id: 73c127f14d605fc8
           description: |-
             收藏目标类型
 
@@ -12782,18 +12746,6 @@ components:
       required:
       - target_id
       - target_type
-    FavoriteRequestTargetTypeEnum:
-      enum:
-      - PROVIDER
-      - SERVICE
-      - MOMENT
-      - NEWS
-      type: string
-      description: |-
-        * `PROVIDER` - PROVIDER
-        * `SERVICE` - SERVICE
-        * `MOMENT` - MOMENT
-        * `NEWS` - NEWS
     FavoriteResponse:
       type: object
       description: 收藏操作响应。
@@ -12838,14 +12790,6 @@ components:
       - created_at
       - followed_user_public_id
       - is_following
-    GenderEnum:
-      enum:
-      - MALE
-      - FEMALE
-      type: string
-      description: |-
-        * `MALE` - MALE
-        * `FEMALE` - FEMALE
     HomeFeedItem:
       type: object
       description: 首页服务者卡片。
@@ -12897,6 +12841,10 @@ components:
           format: double
           nullable: true
           description: 评分；评价数据未接入时为空
+        viewer_state:
+          allOf:
+          - $ref: '#/components/schemas/HomeViewerState'
+          description: 当前访问者与服务者的互动状态
       required:
       - category_codes
       - distance_km
@@ -12909,6 +12857,7 @@ components:
       - recent_photo_media
       - services
       - verification
+      - viewer_state
     HomeFeedLocationRequestRequest:
       type: object
       description: 首页服务者卡片浏览请求；浏览者坐标只用于本次响应距离计算。
@@ -12942,8 +12891,11 @@ components:
           format: double
           description: 浏览者当前经度，仅本次使用
         coordinate_system:
-          allOf:
-          - $ref: '#/components/schemas/CoordinateSystemEnum'
+          enum:
+          - GCJ02
+          - WGS84
+          type: string
+          x-spec-enum-id: 1e2167e4878e275f
           default: GCJ02
           description: |-
             浏览者坐标系
@@ -13024,14 +12976,15 @@ components:
       required:
       - face_status
       - real_name_status
-    HotTypeEnum:
-      enum:
-      - AUTO
-      - MANUAL
-      type: string
-      description: |-
-        * `AUTO` - AUTO
-        * `MANUAL` - MANUAL
+    HomeViewerState:
+      type: object
+      description: 首页服务者卡片当前访问者互动状态。
+      properties:
+        is_favorited:
+          type: boolean
+          description: 当前访问者是否已收藏该服务者
+      required:
+      - is_favorited
     IdentityReviewRequestRequest:
       type: object
       description: 管理员人工审核实名认证请求。
@@ -13125,8 +13078,11 @@ components:
       description: 首次身份选择请求。
       properties:
         role:
-          allOf:
-          - $ref: '#/components/schemas/OrderContactTargetRoleEnum'
+          enum:
+          - USER
+          - PROVIDER
+          type: string
+          x-spec-enum-id: fca2a8f4b4becc26
           description: |-
             USER 表示普通用户，PROVIDER 表示服务陪伴者
 
@@ -13211,28 +13167,6 @@ components:
       - code
       - name
       - sort_order
-    ItemTypeEnum:
-      enum:
-      - PENDING_REVIEW
-      - REVIEWED
-      type: string
-      description: |-
-        * `PENDING_REVIEW` - PENDING_REVIEW
-        * `REVIEWED` - REVIEWED
-    LastBookingStatusEnum:
-      enum:
-      - NONE
-      - LOCKED
-      - BOOKED
-      - CANCELLED
-      - COMPLETED
-      type: string
-      description: |-
-        * `NONE` - NONE
-        * `LOCKED` - LOCKED
-        * `BOOKED` - BOOKED
-        * `CANCELLED` - CANCELLED
-        * `COMPLETED` - COMPLETED
     LikeResponse:
       type: object
       description: 动态点赞响应。
@@ -13558,21 +13492,41 @@ components:
         content_type:
           type: string
           description: 服务端校验后的 MIME 类型
+        media_type:
+          type: string
+          description: 媒体类型：IMAGE 或 VIDEO
         byte_size:
           type: integer
           description: 规范化文件大小，单位为字节
         width:
           type: integer
-          description: 图片宽度，单位为像素
+          description: 媒体宽度，单位为像素
         height:
           type: integer
-          description: 图片高度，单位为像素
+          description: 媒体高度，单位为像素
+        duration_seconds:
+          type: number
+          format: double
+          description: 视频时长，单位为秒；图片为 0
+        video_codec:
+          type: string
+          description: 视频编码；图片为空
+        audio_codec:
+          type: string
+          description: 音频编码；无音轨或图片为空
+        is_faststart:
+          type: boolean
+          description: 视频是否已将 moov 元数据前置
+        poster_url:
+          type: string
+          nullable: true
+          description: 视频首帧封面的短期签名地址；图片为空
         content_url:
           type: string
           description: 受认证保护的媒体内容地址
         display_url:
           type: string
-          description: 可直接加载的短期签名图片地址，不需要 Authorization
+          description: 可直接加载的短期签名媒体地址，不需要 Authorization
         display_url_expires_at:
           type: string
           format: date-time
@@ -13585,19 +13539,25 @@ components:
           type: boolean
           description: 是否为幂等重放或内容去重结果
       required:
+      - audio_codec
       - byte_size
       - content_type
       - content_url
       - created_at
       - display_url
       - display_url_expires_at
+      - duration_seconds
       - height
+      - is_faststart
       - media_id
+      - media_type
+      - poster_url
       - purpose
       - purpose_text
       - reused
       - status
       - status_text
+      - video_codec
       - width
     MediaAssetSummary:
       type: object
@@ -13622,21 +13582,41 @@ components:
         content_type:
           type: string
           description: 服务端校验后的 MIME 类型
+        media_type:
+          type: string
+          description: 媒体类型：IMAGE 或 VIDEO
         byte_size:
           type: integer
           description: 规范化文件大小，单位为字节
         width:
           type: integer
-          description: 图片宽度，单位为像素
+          description: 媒体宽度，单位为像素
         height:
           type: integer
-          description: 图片高度，单位为像素
+          description: 媒体高度，单位为像素
+        duration_seconds:
+          type: number
+          format: double
+          description: 视频时长，单位为秒；图片为 0
+        video_codec:
+          type: string
+          description: 视频编码；图片为空
+        audio_codec:
+          type: string
+          description: 音频编码；无音轨或图片为空
+        is_faststart:
+          type: boolean
+          description: 视频是否已将 moov 元数据前置
+        poster_url:
+          type: string
+          nullable: true
+          description: 视频首帧封面的短期签名地址；图片为空
         content_url:
           type: string
           description: 受认证保护的媒体内容地址
         display_url:
           type: string
-          description: 可直接加载的短期签名图片地址，不需要 Authorization
+          description: 可直接加载的短期签名媒体地址，不需要 Authorization
         display_url_expires_at:
           type: string
           format: date-time
@@ -13646,28 +13626,49 @@ components:
           format: date-time
           description: 媒体创建时间，RFC 3339 UTC 时间
       required:
+      - audio_codec
       - byte_size
       - content_type
       - content_url
       - created_at
       - display_url
       - display_url_expires_at
+      - duration_seconds
       - height
+      - is_faststart
       - media_id
+      - media_type
+      - poster_url
       - purpose
       - purpose_text
       - status
       - status_text
+      - video_codec
       - width
     MediaUploadRequestRequest:
       type: object
-      description: 服务者申请图片上传请求。
+      description: 用户资料、服务、动态等图片或动态视频上传请求。
       properties:
         purpose:
-          allOf:
-          - $ref: '#/components/schemas/PurposeEnum'
+          enum:
+          - USER_PROFILE_AVATAR
+          - PROVIDER_PROFILE_AVATAR
+          - PROVIDER_PROFILE_PHOTO
+          - PROVIDER_APPLICATION_AVATAR
+          - PROVIDER_APPLICATION_LIFE_PHOTO
+          - IDENTITY_CARD_FRONT
+          - IDENTITY_CARD_BACK
+          - PROVIDER_SERVICE_COVER
+          - PROVIDER_SERVICE_GALLERY
+          - MOMENT_IMAGE
+          - MOMENT_VIDEO
+          - NEWS_IMAGE
+          - CHAT_IMAGE
+          - COMPANY_BUSINESS_LICENSE
+          type: string
+          x-spec-enum-id: f2d9f7083a94cdce
           description: |-
-            媒体用途，包括用户资料、服务者资料、服务、动态、资讯和公司营业执照图片
+            媒体用途，包括用户资料、服务者资料、服务、动态、资讯和公司营业执照媒体
 
             * `USER_PROFILE_AVATAR` - 用户个人资料头像
             * `PROVIDER_PROFILE_AVATAR` - 服务者资料头像
@@ -13686,7 +13687,7 @@ components:
         file:
           type: string
           format: binary
-          description: JPEG、PNG 或 WebP 图片文件
+          description: 图片支持 JPEG、PNG、WebP；动态视频支持 MP4
       required:
       - file
       - purpose
@@ -13917,8 +13918,12 @@ components:
           description: 会员套餐稳定代码
           maxLength: 32
         payment_method:
-          allOf:
-          - $ref: '#/components/schemas/PaymentMethodEnum'
+          enum:
+          - BALANCE
+          - WECHAT_APP
+          - ALIPAY_APP
+          type: string
+          x-spec-enum-id: f081f3dc8a04686b
           description: |-
             支付方式：钱包余额、微信 App 支付或支付宝 App 支付
 
@@ -14027,8 +14032,11 @@ components:
           - $ref: '#/components/schemas/MembershipPaymentResponse'
           description: 支付单及原生支付参数
         payment_action:
-          allOf:
-          - $ref: '#/components/schemas/PaymentActionEnum'
+          enum:
+          - NONE
+          - NATIVE_PAY
+          type: string
+          x-spec-enum-id: b74136e0d82b8787
           description: |-
             NONE 表示直接成功，NATIVE_PAY 表示需要调起支付 SDK
 
@@ -14105,8 +14113,11 @@ components:
           description: 客户端生成的幂等标识，同一消息重试必须保持一致
           maxLength: 64
         message_type:
-          allOf:
-          - $ref: '#/components/schemas/MessageTypeEnum'
+          enum:
+          - TEXT
+          - IMAGE
+          type: string
+          x-spec-enum-id: 92cd88ccbcb1324a
           description: |-
             消息类型：TEXT 或 IMAGE
 
@@ -14236,24 +14247,6 @@ components:
       - sender_role
       - sender_role_text
       - sequence
-    MessageTypeEnum:
-      enum:
-      - TEXT
-      - IMAGE
-      type: string
-      description: |-
-        * `TEXT` - TEXT
-        * `IMAGE` - IMAGE
-    MethodTypeEnum:
-      enum:
-      - BANK_CARD
-      - ALIPAY
-      - WECHAT_PAY
-      type: string
-      description: |-
-        * `BANK_CARD` - BANK_CARD
-        * `ALIPAY` - ALIPAY
-        * `WECHAT_PAY` - WECHAT_PAY
     MomentCategoryResponse:
       type: object
       description: 动态内容类目配置。
@@ -14317,13 +14310,20 @@ components:
       - tab
     MomentInputRequest:
       type: object
-      description: 图文动态创建请求。
+      description: 图文或视频动态创建请求。
       properties:
         type:
+          enum:
+          - IMAGE_TEXT
+          - VIDEO
           type: string
-          minLength: 1
+          x-spec-enum-id: 4dcc438453beb1e3
           default: IMAGE_TEXT
-          description: 动态类型，当前仅支持 IMAGE_TEXT
+          description: |-
+            动态类型：IMAGE_TEXT 或 VIDEO
+
+            * `IMAGE_TEXT` - IMAGE_TEXT
+            * `VIDEO` - VIDEO
         category_code:
           type: string
           minLength: 1
@@ -14336,13 +14336,13 @@ components:
           type: string
           nullable: true
           minLength: 1
-          description: 封面媒体 ID；省略时使用第一张动态图片
+          description: 图片动态省略时使用第一张图片；视频动态省略时自动生成视频首帧封面
         media_ids:
           type: array
           items:
             type: string
             minLength: 1
-          description: 动态图片媒体 ID，1 到 9 张
+          description: 图片动态传 1 到 9 张图片；视频动态只传 1 个 MP4 视频
         visibility:
           type: string
           minLength: 1
@@ -14672,18 +14672,6 @@ components:
       required:
       - amount_minor
       - currency
-    MountTypeEnum:
-      enum:
-      - PROVIDER
-      - SERVICE
-      - MERCHANT
-      - LINK
-      type: string
-      description: |-
-        * `PROVIDER` - PROVIDER
-        * `SERVICE` - SERVICE
-        * `MERCHANT` - MERCHANT
-        * `LINK` - LINK
     MountableService:
       type: object
       description: 动态可挂载服务摘要。
@@ -14726,16 +14714,22 @@ components:
       description: 我的评价页单项，包含待评价订单或已评价记录。
       properties:
         item_type:
-          allOf:
-          - $ref: '#/components/schemas/ItemTypeEnum'
+          enum:
+          - PENDING_REVIEW
+          - REVIEWED
+          type: string
+          x-spec-enum-id: 09e2a88860483178
           description: |-
             条目类型：待评价或已评价
 
             * `PENDING_REVIEW` - PENDING_REVIEW
             * `REVIEWED` - REVIEWED
         status:
-          allOf:
-          - $ref: '#/components/schemas/MyReviewItemStatusEnum'
+          enum:
+          - PENDING
+          - REVIEWED
+          type: string
+          x-spec-enum-id: 570daa5062f203fe
           description: |-
             评价状态
 
@@ -14778,14 +14772,6 @@ components:
       - review_deadline
       - service
       - status
-    MyReviewItemStatusEnum:
-      enum:
-      - PENDING
-      - REVIEWED
-      type: string
-      description: |-
-        * `PENDING` - PENDING
-        * `REVIEWED` - REVIEWED
     MyReviewListResponse:
       type: object
       description: 我的评价页列表响应。
@@ -15015,8 +15001,12 @@ components:
       description: 资讯附件输入。
       properties:
         type:
-          allOf:
-          - $ref: '#/components/schemas/TypeEnum'
+          enum:
+          - IMAGE
+          - VIDEO
+          - LINK
+          type: string
+          x-spec-enum-id: 533d38bbaf4b1e81
           default: IMAGE
           description: |-
             附件类型
@@ -15038,8 +15028,12 @@ components:
       description: 资讯图片、视频或链接附件响应。
       properties:
         type:
-          allOf:
-          - $ref: '#/components/schemas/TypeEnum'
+          enum:
+          - IMAGE
+          - VIDEO
+          - LINK
+          type: string
+          x-spec-enum-id: 533d38bbaf4b1e81
           description: |-
             附件类型
 
@@ -15132,8 +15126,13 @@ components:
       description: 资讯关联卡片输入。
       properties:
         mount_type:
-          allOf:
-          - $ref: '#/components/schemas/MountTypeEnum'
+          enum:
+          - PROVIDER
+          - SERVICE
+          - MERCHANT
+          - LINK
+          type: string
+          x-spec-enum-id: 52d28b16e7faa4fd
           description: |-
             挂载卡片类型
 
@@ -15177,8 +15176,13 @@ components:
       description: 资讯服务者、服务、商家或链接卡片响应。
       properties:
         mount_type:
-          allOf:
-          - $ref: '#/components/schemas/MountTypeEnum'
+          enum:
+          - PROVIDER
+          - SERVICE
+          - MERCHANT
+          - LINK
+          type: string
+          x-spec-enum-id: 52d28b16e7faa4fd
           description: |-
             挂载卡片类型
 
@@ -15277,8 +15281,12 @@ components:
           minLength: 1
           description: 来源展示名称
         source_type:
-          allOf:
-          - $ref: '#/components/schemas/SourceTypeEnum'
+          enum:
+          - RSS
+          - API
+          - MANUAL
+          type: string
+          x-spec-enum-id: 6253588809e1b1b3
           default: RSS
           description: |-
             来源类型；当前自动同步支持 RSS 或 Atom
@@ -15479,9 +15487,6 @@ components:
           description: 查询时返回的资讯版本号
       required:
       - expected_version
-    NullEnum:
-      enum:
-      - null
     OrderActionRequestRequest:
       type: object
       description: 订单状态操作请求。
@@ -15495,23 +15500,17 @@ components:
           description: 拒绝或取消原因
       required:
       - expected_version
-    OrderActorRoleEnum:
-      enum:
-      - USER
-      - PROVIDER
-      - SYSTEM
-      type: string
-      description: |-
-        * `USER` - USER
-        * `PROVIDER` - PROVIDER
-        * `SYSTEM` - SYSTEM
     OrderContact:
       type: object
       description: 当前登录者联系订单对方的信息。
       properties:
         target_role:
-          allOf:
-          - $ref: '#/components/schemas/TargetRoleEnum'
+          enum:
+          - USER
+          - PROVIDER
+          - ADMIN
+          type: string
+          x-spec-enum-id: 79cba12f261d4279
           description: |-
             联系目标角色
 
@@ -15547,14 +15546,6 @@ components:
       - target_name
       - target_role
       - tel_uri
-    OrderContactTargetRoleEnum:
-      enum:
-      - USER
-      - PROVIDER
-      type: string
-      description: |-
-        * `USER` - USER
-        * `PROVIDER` - PROVIDER
     OrderCouponResponse:
       type: object
       description: 订单优惠券锁定或核销摘要。
@@ -15745,8 +15736,12 @@ components:
       description: 当前登录者可执行的订单操作。
       properties:
         role:
-          allOf:
-          - $ref: '#/components/schemas/OrderNextActionRoleEnum'
+          enum:
+          - USER
+          - PROVIDER
+          - NONE
+          type: string
+          x-spec-enum-id: 92dad645d2609a3b
           description: |-
             可执行操作的角色
 
@@ -15763,16 +15758,6 @@ components:
       - action
       - label
       - role
-    OrderNextActionRoleEnum:
-      enum:
-      - USER
-      - PROVIDER
-      - NONE
-      type: string
-      description: |-
-        * `USER` - USER
-        * `PROVIDER` - PROVIDER
-        * `NONE` - NONE
     OrderParticipants:
       type: object
       description: 见面双方公开展示信息。
@@ -15797,8 +15782,12 @@ components:
           minimum: 1
           description: 当前订单版本号
         payment_method:
-          allOf:
-          - $ref: '#/components/schemas/PaymentMethodEnum'
+          enum:
+          - BALANCE
+          - WECHAT_APP
+          - ALIPAY_APP
+          type: string
+          x-spec-enum-id: f081f3dc8a04686b
           default: BALANCE
           description: |-
             支付方式；外部支付必须通过回调确认成功
@@ -15821,8 +15810,11 @@ components:
           - $ref: '#/components/schemas/PaymentResponse'
           description: 支付单及原生支付参数
         payment_action:
-          allOf:
-          - $ref: '#/components/schemas/PaymentActionEnum'
+          enum:
+          - NONE
+          - NATIVE_PAY
+          type: string
+          x-spec-enum-id: b74136e0d82b8787
           description: |-
             NONE 表示直接成功，NATIVE_PAY 表示需要调起客户端支付 SDK
 
@@ -15891,8 +15883,13 @@ components:
           type: boolean
           description: 当前用户是否可以申请退款
         review_status:
-          allOf:
-          - $ref: '#/components/schemas/ReviewStatusEnum'
+          enum:
+          - NOT_AVAILABLE
+          - NOT_REVIEWED
+          - REVIEWED
+          - EXPIRED
+          type: string
+          x-spec-enum-id: 1cdb1ad8ba65b549
           description: |-
             评价状态
 
@@ -15934,8 +15931,12 @@ components:
           type: string
           description: 订单状态中文文案
         actor_role:
-          allOf:
-          - $ref: '#/components/schemas/OrderActorRoleEnum'
+          enum:
+          - USER
+          - PROVIDER
+          - SYSTEM
+          type: string
+          x-spec-enum-id: 4611016604e2c20b
           description: |-
             执行事件的角色
 
@@ -16152,8 +16153,15 @@ components:
           format: uuid
           description: 关联订单业务 UUID
         status:
-          allOf:
-          - $ref: '#/components/schemas/OrderRefundStatusEnum'
+          enum:
+          - PENDING
+          - REJECTED
+          - PROCESSING
+          - REFUNDED
+          - FAILED
+          - CANCELED
+          type: string
+          x-spec-enum-id: 3d825ddb46f3277a
           description: |-
             退款申请状态
 
@@ -16283,22 +16291,6 @@ components:
       required:
       - expected_version
       - review_note
-    OrderRefundStatusEnum:
-      enum:
-      - PENDING
-      - REJECTED
-      - PROCESSING
-      - REFUNDED
-      - FAILED
-      - CANCELED
-      type: string
-      description: |-
-        * `PENDING` - PENDING
-        * `REJECTED` - REJECTED
-        * `PROCESSING` - PROCESSING
-        * `REFUNDED` - REFUNDED
-        * `FAILED` - FAILED
-        * `CANCELED` - CANCELED
     OrderResponse:
       type: object
       description: 预约订单响应。
@@ -16706,8 +16698,12 @@ components:
           minLength: 1
           description: 公告正文
         status:
-          allOf:
-          - $ref: '#/components/schemas/AdminAnnouncementRequestStatusEnum'
+          enum:
+          - DRAFT
+          - PUBLISHED
+          - DISABLED
+          type: string
+          x-spec-enum-id: b559de45f9f9df51
           description: |-
             公告状态
 
@@ -16804,8 +16800,10 @@ components:
           description: 优惠券使用说明
           maxLength: 500
         discount_type:
-          allOf:
-          - $ref: '#/components/schemas/DiscountTypeEnum'
+          enum:
+          - FIXED_AMOUNT
+          type: string
+          x-spec-enum-id: 9ee00205acc35be7
           default: FIXED_AMOUNT
           description: |-
             优惠类型，当前仅支持固定金额
@@ -16827,8 +16825,14 @@ components:
           default: 0
           description: 最低消费门槛，单位为分
         scope_type:
-          allOf:
-          - $ref: '#/components/schemas/ScopeTypeEnum'
+          enum:
+          - ALL
+          - CITY
+          - SERVICE_CATEGORY
+          - SERVICE
+          - PROVIDER
+          type: string
+          x-spec-enum-id: 3fdb61f32d1890a1
           default: ALL
           description: |-
             适用范围类型
@@ -16843,8 +16847,11 @@ components:
           description: 适用城市、类目、服务或服务者代码
           maxLength: 100
         validity_type:
-          allOf:
-          - $ref: '#/components/schemas/ValidityTypeEnum'
+          enum:
+          - FIXED_PERIOD
+          - ISSUE_RELATIVE
+          type: string
+          x-spec-enum-id: 42027596d43d5006
           default: FIXED_PERIOD
           description: |-
             有效期类型
@@ -16877,8 +16884,13 @@ components:
           default: 1
           description: 单用户领取上限，0 表示不限制
         status:
-          allOf:
-          - $ref: '#/components/schemas/Status216Enum'
+          enum:
+          - DRAFT
+          - ACTIVE
+          - PAUSED
+          - ENDED
+          type: string
+          x-spec-enum-id: 216fbdc9d5123129
           default: DRAFT
           description: |-
             模板状态
@@ -16922,8 +16934,13 @@ components:
           items: {}
           description: 会员权益配置列表
         status:
-          allOf:
-          - $ref: '#/components/schemas/Status216Enum'
+          enum:
+          - DRAFT
+          - ACTIVE
+          - PAUSED
+          - ENDED
+          type: string
+          x-spec-enum-id: 216fbdc9d5123129
           description: |-
             套餐状态
 
@@ -16957,8 +16974,11 @@ components:
           description: 角色说明
           maxLength: 255
         status:
-          allOf:
-          - $ref: '#/components/schemas/StatusC0eEnum'
+          enum:
+          - ACTIVE
+          - DISABLED
+          type: string
+          x-spec-enum-id: c0eb3bb1f06902d7
           description: |-
             角色状态
 
@@ -16995,8 +17015,12 @@ components:
           minLength: 1
           description: 新的热门搜索展示词；规范化词变化时同步更新
         display_status:
-          allOf:
-          - $ref: '#/components/schemas/DisplayStatusEnum'
+          enum:
+          - ACTIVE
+          - HIDDEN
+          - BLOCKED
+          type: string
+          x-spec-enum-id: 33e296c972b2a37a
           description: |-
             展示状态：展示、下线或屏蔽
 
@@ -17038,7 +17062,7 @@ components:
           description: 是否允许前端使用
     PatchedMomentUpdateRequestRequest:
       type: object
-      description: 图文动态修改请求。
+      description: 图文或视频动态修改请求。
       properties:
         expected_version:
           type: integer
@@ -17049,9 +17073,16 @@ components:
           minLength: 1
           description: 动态内容类目稳定代码
         type:
+          enum:
+          - IMAGE_TEXT
+          - VIDEO
           type: string
-          minLength: 1
-          description: 动态类型，当前仅支持 IMAGE_TEXT
+          x-spec-enum-id: 4dcc438453beb1e3
+          description: |-
+            动态类型：IMAGE_TEXT 或 VIDEO
+
+            * `IMAGE_TEXT` - IMAGE_TEXT
+            * `VIDEO` - VIDEO
         content:
           type: string
           minLength: 1
@@ -17066,7 +17097,7 @@ components:
           items:
             type: string
             minLength: 1
-          description: 动态图片媒体 ID，1 到 9 张
+          description: 图片动态传 1 到 9 张图片；视频动态只传 1 个 MP4 视频
         visibility:
           type: string
           minLength: 1
@@ -17098,8 +17129,12 @@ components:
           minLength: 1
           description: 来源展示名称
         source_type:
-          allOf:
-          - $ref: '#/components/schemas/SourceTypeEnum'
+          enum:
+          - RSS
+          - API
+          - MANUAL
+          type: string
+          x-spec-enum-id: 6253588809e1b1b3
           default: RSS
           description: |-
             来源类型；当前自动同步支持 RSS 或 Atom
@@ -17222,15 +17257,18 @@ components:
           minLength: 1
           description: 本人上传的 USER_PROFILE_AVATAR 媒体 ID；传 null 可清空头像
         gender:
+          enum:
+          - MALE
+          - FEMALE
+          - null
+          type: string
+          x-spec-enum-id: 0d10cf9cef7dca9c
           nullable: true
           description: |-
             性别，只能为 MALE 或 FEMALE
 
             * `MALE` - MALE
             * `FEMALE` - FEMALE
-          oneOf:
-          - $ref: '#/components/schemas/GenderEnum'
-          - $ref: '#/components/schemas/NullEnum'
         age:
           type: integer
           maximum: 40
@@ -17375,8 +17413,11 @@ components:
       description: 单个时段状态切换请求。
       properties:
         status:
-          allOf:
-          - $ref: '#/components/schemas/ScheduleSlotStatusStatusEnum'
+          enum:
+          - OPEN
+          - CLOSED
+          type: string
+          x-spec-enum-id: 8c939a5434b20fb6
           description: |-
             目标状态；服务者只能在 OPEN 和 CLOSED 之间切换
 
@@ -17399,9 +17440,23 @@ components:
           minLength: 1
           description: 分类
         action:
-          $ref: '#/components/schemas/Action457Enum'
+          enum:
+          - BLOCK
+          - REVIEW
+          type: string
+          description: |-
+            * `BLOCK` - BLOCK
+            * `REVIEW` - REVIEW
+          x-spec-enum-id: 457c582d3512071e
         status:
-          $ref: '#/components/schemas/StatusC0eEnum'
+          enum:
+          - ACTIVE
+          - DISABLED
+          type: string
+          description: |-
+            * `ACTIVE` - ACTIVE
+            * `DISABLED` - DISABLED
+          x-spec-enum-id: c0eb3bb1f06902d7
     PatchedServiceUpdateRequestRequest:
       type: object
       description: 修改服务请求。
@@ -17480,14 +17535,6 @@ components:
         expected_version:
           type: integer
           minimum: 1
-    PaymentActionEnum:
-      enum:
-      - NONE
-      - NATIVE_PAY
-      type: string
-      description: |-
-        * `NONE` - NONE
-        * `NATIVE_PAY` - NATIVE_PAY
     PaymentDetail:
       type: object
       description: 当前用户支付单安全查询响应。
@@ -17501,8 +17548,12 @@ components:
           format: uuid
           description: 关联订单 UUID
         payment_method:
-          allOf:
-          - $ref: '#/components/schemas/PaymentMethodEnum'
+          enum:
+          - BALANCE
+          - WECHAT_APP
+          - ALIPAY_APP
+          type: string
+          x-spec-enum-id: f081f3dc8a04686b
           description: |-
             支付方式
 
@@ -17519,8 +17570,14 @@ components:
           type: integer
           description: 支付金额，单位为分
         status:
-          allOf:
-          - $ref: '#/components/schemas/StatusF90Enum'
+          enum:
+          - PENDING
+          - SUCCESS
+          - FAILED
+          - CLOSED
+          - REFUNDED
+          type: string
+          x-spec-enum-id: f9025fb82c86da37
           description: |-
             支付单状态
 
@@ -17558,16 +17615,6 @@ components:
       - payment_no
       - status
       - version
-    PaymentMethodEnum:
-      enum:
-      - BALANCE
-      - WECHAT_APP
-      - ALIPAY_APP
-      type: string
-      description: |-
-        * `BALANCE` - BALANCE
-        * `WECHAT_APP` - WECHAT_APP
-        * `ALIPAY_APP` - ALIPAY_APP
     PaymentResponse:
       type: object
       description: 订单支付单和原生支付 SDK 参数。
@@ -17586,8 +17633,12 @@ components:
           type: string
           description: 支付关联业务单号
         payment_method:
-          allOf:
-          - $ref: '#/components/schemas/PaymentMethodEnum'
+          enum:
+          - BALANCE
+          - WECHAT_APP
+          - ALIPAY_APP
+          type: string
+          x-spec-enum-id: f081f3dc8a04686b
           description: |-
             支付方式
 
@@ -17607,8 +17658,14 @@ components:
           type: integer
           description: 支付金额，单位为分
         status:
-          allOf:
-          - $ref: '#/components/schemas/StatusF90Enum'
+          enum:
+          - PENDING
+          - SUCCESS
+          - FAILED
+          - CLOSED
+          - REFUNDED
+          type: string
+          x-spec-enum-id: f9025fb82c86da37
           description: |-
             支付单状态
 
@@ -17658,8 +17715,12 @@ components:
       description: 创建银行卡、支付宝或微信收款方式请求。
       properties:
         method_type:
-          allOf:
-          - $ref: '#/components/schemas/MethodTypeEnum'
+          enum:
+          - BANK_CARD
+          - ALIPAY
+          - WECHAT_PAY
+          type: string
+          x-spec-enum-id: 2bbe0bfdcf254734
           description: |-
             收款方式类型，支持银行卡、支付宝或微信支付
 
@@ -17979,26 +18040,6 @@ components:
       - request_no
       - status
       - verification_mode
-    PlatformEnum:
-      enum:
-      - IOS
-      - ANDROID
-      type: string
-      description: |-
-        * `IOS` - IOS
-        * `ANDROID` - ANDROID
-    PriorityEnum:
-      enum:
-      - LOW
-      - NORMAL
-      - HIGH
-      - URGENT
-      type: string
-      description: |-
-        * `LOW` - LOW
-        * `NORMAL` - NORMAL
-        * `HIGH` - HIGH
-        * `URGENT` - URGENT
     ProfileResponse:
       type: object
       description: 当前用户个人资料响应。
@@ -18687,8 +18728,11 @@ components:
           format: double
           description: 服务者当前位置经度
         coordinate_system:
-          allOf:
-          - $ref: '#/components/schemas/CoordinateSystemEnum'
+          enum:
+          - GCJ02
+          - WGS84
+          type: string
+          x-spec-enum-id: 1e2167e4878e275f
           default: GCJ02
           description: |-
             客户端坐标系，支持 GCJ02 或 WGS84
@@ -18702,8 +18746,12 @@ components:
           default: 0
           description: 客户端定位精度，单位为米
         source:
-          allOf:
-          - $ref: '#/components/schemas/SourceEnum'
+          enum:
+          - LOGIN
+          - PERIODIC
+          - MANUAL
+          type: string
+          x-spec-enum-id: 9c7964eeeb21bf4a
           default: LOGIN
           description: |-
             定位更新来源，登录更新默认 LOGIN
@@ -19096,8 +19144,10 @@ components:
           format: date-time
           description: 时段结束时间
         status:
-          allOf:
-          - $ref: '#/components/schemas/PublicAvailabilitySlotStatusEnum'
+          enum:
+          - OPEN
+          type: string
+          x-spec-enum-id: ead8b693322c27c4
           description: |-
             公开接口只返回 OPEN 可预约时段
 
@@ -19113,11 +19163,6 @@ components:
       - slot_version
       - start_at
       - status
-    PublicAvailabilitySlotStatusEnum:
-      enum:
-      - OPEN
-      type: string
-      description: '* `OPEN` - OPEN'
     PublicCompanyLicenseMedia:
       type: object
       description: 普通用户可见的营业执照图片展示信息。
@@ -19172,38 +19217,6 @@ components:
       - company_name
       - has_business_license
       - introduction
-    PurposeEnum:
-      enum:
-      - USER_PROFILE_AVATAR
-      - PROVIDER_PROFILE_AVATAR
-      - PROVIDER_PROFILE_PHOTO
-      - PROVIDER_APPLICATION_AVATAR
-      - PROVIDER_APPLICATION_LIFE_PHOTO
-      - IDENTITY_CARD_FRONT
-      - IDENTITY_CARD_BACK
-      - PROVIDER_SERVICE_COVER
-      - PROVIDER_SERVICE_GALLERY
-      - MOMENT_IMAGE
-      - MOMENT_VIDEO
-      - NEWS_IMAGE
-      - CHAT_IMAGE
-      - COMPANY_BUSINESS_LICENSE
-      type: string
-      description: |-
-        * `USER_PROFILE_AVATAR` - 用户个人资料头像
-        * `PROVIDER_PROFILE_AVATAR` - 服务者资料头像
-        * `PROVIDER_PROFILE_PHOTO` - 服务者资料照片
-        * `PROVIDER_APPLICATION_AVATAR` - 服务者申请头像
-        * `PROVIDER_APPLICATION_LIFE_PHOTO` - 服务者申请生活照
-        * `IDENTITY_CARD_FRONT` - 实名认证身份证正面
-        * `IDENTITY_CARD_BACK` - 实名认证身份证反面
-        * `PROVIDER_SERVICE_COVER` - 服务封面
-        * `PROVIDER_SERVICE_GALLERY` - 服务图集
-        * `MOMENT_IMAGE` - 动态图片
-        * `MOMENT_VIDEO` - 动态视频
-        * `NEWS_IMAGE` - 资讯图片
-        * `CHAT_IMAGE` - 聊天图片
-        * `COMPANY_BUSINESS_LICENSE` - 公司营业执照
     RealNameVerificationRequestRequest:
       type: object
       description: 提交真实姓名、身份证号和正反面照片请求。
@@ -19739,18 +19752,6 @@ components:
       - introduction
       - price
       - title
-    ReviewStatusEnum:
-      enum:
-      - NOT_AVAILABLE
-      - NOT_REVIEWED
-      - REVIEWED
-      - EXPIRED
-      type: string
-      description: |-
-        * `NOT_AVAILABLE` - NOT_AVAILABLE
-        * `NOT_REVIEWED` - NOT_REVIEWED
-        * `REVIEWED` - REVIEWED
-        * `EXPIRED` - EXPIRED
     ReviewTagResponse:
       type: object
       description: 评价标签配置。
@@ -19948,14 +19949,6 @@ components:
       - date
       - message
       - slot_id
-    ScheduleBulkUpdateActionEnum:
-      enum:
-      - AVAILABLE
-      - REST
-      type: string
-      description: |-
-        * `AVAILABLE` - AVAILABLE
-        * `REST` - REST
     ScheduleBulkUpdateRequest:
       type: object
       description: 批量设置排期请求。
@@ -19969,8 +19962,12 @@ components:
           format: date
           description: 结束日期
         scope:
-          allOf:
-          - $ref: '#/components/schemas/ScopeEnum'
+          enum:
+          - WEEKDAY
+          - WEEKEND
+          - ALL
+          type: string
+          x-spec-enum-id: 328a55a97ecf6806
           description: |-
             批量范围：工作日、周末或全部日期
 
@@ -19978,8 +19975,11 @@ components:
             * `WEEKEND` - WEEKEND
             * `ALL` - ALL
         action:
-          allOf:
-          - $ref: '#/components/schemas/ScheduleBulkUpdateActionEnum'
+          enum:
+          - AVAILABLE
+          - REST
+          type: string
+          x-spec-enum-id: 379997e1f84b339d
           description: |-
             批量动作：恢复可约或设置休息
 
@@ -20060,8 +20060,12 @@ components:
           type: integer
           description: 排期版本号；批量更新时作为 expected_version
         view:
-          allOf:
-          - $ref: '#/components/schemas/ViewEnum'
+          enum:
+          - MONTH
+          - WEEK
+          - CUSTOM
+          type: string
+          x-spec-enum-id: bda3b039c9edacb9
           description: |-
             实际查询视图
 
@@ -20131,8 +20135,14 @@ components:
           type: boolean
           description: 是否为休息日
         status:
-          allOf:
-          - $ref: '#/components/schemas/ScheduleDayStatusEnum'
+          enum:
+          - AVAILABLE
+          - PARTIAL
+          - BOOKED
+          - REST
+          - CLOSED
+          type: string
+          x-spec-enum-id: 1716f358b50ac64f
           description: |-
             日期状态：可约、部分可约、已约、休息或不可约
 
@@ -20183,8 +20193,14 @@ components:
           type: boolean
           description: 是否为休息日
         status:
-          allOf:
-          - $ref: '#/components/schemas/ScheduleDayStatusEnum'
+          enum:
+          - AVAILABLE
+          - PARTIAL
+          - BOOKED
+          - REST
+          - CLOSED
+          type: string
+          x-spec-enum-id: 1716f358b50ac64f
           description: |-
             日期状态：可约、部分可约、已约、休息或不可约
 
@@ -20225,20 +20241,6 @@ components:
       - status
       - timezone
       - weekday
-    ScheduleDayStatusEnum:
-      enum:
-      - AVAILABLE
-      - PARTIAL
-      - BOOKED
-      - REST
-      - CLOSED
-      type: string
-      description: |-
-        * `AVAILABLE` - AVAILABLE
-        * `PARTIAL` - PARTIAL
-        * `BOOKED` - BOOKED
-        * `REST` - REST
-        * `CLOSED` - CLOSED
     ScheduleRuleCreateRequest:
       type: object
       description: 周排期规则创建请求。
@@ -20392,8 +20394,13 @@ components:
           format: date-time
           description: 时段结束时间
         status:
-          allOf:
-          - $ref: '#/components/schemas/ScheduleSlotStatusEnum'
+          enum:
+          - OPEN
+          - CLOSED
+          - LOCKED
+          - BOOKED
+          type: string
+          x-spec-enum-id: 9383e52361915729
           description: |-
             当前状态：OPEN 可约、CLOSED 不可约、LOCKED 待支付锁定、BOOKED 已支付预约
 
@@ -20405,8 +20412,14 @@ components:
           type: string
           description: 当前状态中文文案
         last_booking_status:
-          allOf:
-          - $ref: '#/components/schemas/LastBookingStatusEnum'
+          enum:
+          - NONE
+          - LOCKED
+          - BOOKED
+          - CANCELLED
+          - COMPLETED
+          type: string
+          x-spec-enum-id: db5528a1a3127a19
           description: |-
             最近一次预约结果；取消后时段恢复可约但保留 CANCELLED 历史
 
@@ -20464,8 +20477,13 @@ components:
           format: date-time
           description: 时段结束时间
         status:
-          allOf:
-          - $ref: '#/components/schemas/ScheduleSlotStatusEnum'
+          enum:
+          - OPEN
+          - CLOSED
+          - LOCKED
+          - BOOKED
+          type: string
+          x-spec-enum-id: 9383e52361915729
           description: |-
             当前状态：OPEN 可约、CLOSED 不可约、LOCKED 待支付锁定、BOOKED 已支付预约
 
@@ -20477,8 +20495,14 @@ components:
           type: string
           description: 当前状态中文文案
         last_booking_status:
-          allOf:
-          - $ref: '#/components/schemas/LastBookingStatusEnum'
+          enum:
+          - NONE
+          - LOCKED
+          - BOOKED
+          - CANCELLED
+          - COMPLETED
+          type: string
+          x-spec-enum-id: db5528a1a3127a19
           description: |-
             最近一次预约结果；取消后时段恢复可约但保留 CANCELLED 历史
 
@@ -20536,50 +20560,6 @@ components:
       - price_display
       - pricing_unit
       - title
-    ScheduleSlotStatusEnum:
-      enum:
-      - OPEN
-      - CLOSED
-      - LOCKED
-      - BOOKED
-      type: string
-      description: |-
-        * `OPEN` - OPEN
-        * `CLOSED` - CLOSED
-        * `LOCKED` - LOCKED
-        * `BOOKED` - BOOKED
-    ScheduleSlotStatusStatusEnum:
-      enum:
-      - OPEN
-      - CLOSED
-      type: string
-      description: |-
-        * `OPEN` - OPEN
-        * `CLOSED` - CLOSED
-    ScopeEnum:
-      enum:
-      - WEEKDAY
-      - WEEKEND
-      - ALL
-      type: string
-      description: |-
-        * `WEEKDAY` - WEEKDAY
-        * `WEEKEND` - WEEKEND
-        * `ALL` - ALL
-    ScopeTypeEnum:
-      enum:
-      - ALL
-      - CITY
-      - SERVICE_CATEGORY
-      - SERVICE
-      - PROVIDER
-      type: string
-      description: |-
-        * `ALL` - ALL
-        * `CITY` - CITY
-        * `SERVICE_CATEGORY` - SERVICE_CATEGORY
-        * `SERVICE` - SERVICE
-        * `PROVIDER` - PROVIDER
     SearchMomentGroup:
       type: object
       description: 综合搜索中的动态结果分组。
@@ -20801,8 +20781,11 @@ components:
           default: DEFAULT
           description: 分类
         action:
-          allOf:
-          - $ref: '#/components/schemas/Action457Enum'
+          enum:
+          - BLOCK
+          - REVIEW
+          type: string
+          x-spec-enum-id: 457c582d3512071e
           default: REVIEW
           description: |-
             命中动作
@@ -20810,8 +20793,11 @@ components:
             * `BLOCK` - BLOCK
             * `REVIEW` - REVIEW
         status:
-          allOf:
-          - $ref: '#/components/schemas/StatusC0eEnum'
+          enum:
+          - ACTIVE
+          - DISABLED
+          type: string
+          x-spec-enum-id: c0eb3bb1f06902d7
           default: ACTIVE
           description: |-
             启用状态
@@ -21208,8 +21194,14 @@ components:
       description: 创建分享链接请求。
       properties:
         channel:
-          allOf:
-          - $ref: '#/components/schemas/ChannelEnum'
+          enum:
+          - WECHAT
+          - MOMENTS
+          - POSTER
+          - SYSTEM
+          - OTHER
+          type: string
+          x-spec-enum-id: 875d3bbe43050df4
           description: |-
             分享渠道
 
@@ -21306,60 +21298,6 @@ components:
       - expires_in
       - request_id
       - reused
-    SourceEnum:
-      enum:
-      - LOGIN
-      - PERIODIC
-      - MANUAL
-      type: string
-      description: |-
-        * `LOGIN` - LOGIN
-        * `PERIODIC` - PERIODIC
-        * `MANUAL` - MANUAL
-    SourceTypeEnum:
-      enum:
-      - RSS
-      - API
-      - MANUAL
-      type: string
-      description: |-
-        * `RSS` - RSS
-        * `API` - API
-        * `MANUAL` - MANUAL
-    Status216Enum:
-      enum:
-      - DRAFT
-      - ACTIVE
-      - PAUSED
-      - ENDED
-      type: string
-      description: |-
-        * `DRAFT` - DRAFT
-        * `ACTIVE` - ACTIVE
-        * `PAUSED` - PAUSED
-        * `ENDED` - ENDED
-    StatusC0eEnum:
-      enum:
-      - ACTIVE
-      - DISABLED
-      type: string
-      description: |-
-        * `ACTIVE` - ACTIVE
-        * `DISABLED` - DISABLED
-    StatusF90Enum:
-      enum:
-      - PENDING
-      - SUCCESS
-      - FAILED
-      - CLOSED
-      - REFUNDED
-      type: string
-      description: |-
-        * `PENDING` - PENDING
-        * `SUCCESS` - SUCCESS
-        * `FAILED` - FAILED
-        * `CLOSED` - CLOSED
-        * `REFUNDED` - REFUNDED
     SupportAssignRequestRequest:
       type: object
       description: 客服分配请求。
@@ -21537,8 +21475,15 @@ components:
       description: 用户创建客服工单。
       properties:
         category:
-          allOf:
-          - $ref: '#/components/schemas/CategoryEnum'
+          enum:
+          - ORDER
+          - REFUND
+          - ACCOUNT
+          - CONTENT
+          - FEEDBACK
+          - OTHER
+          type: string
+          x-spec-enum-id: 74c534d779ac1e6f
           default: OTHER
           description: |-
             工单分类
@@ -21560,8 +21505,13 @@ components:
           description: 问题描述
           maxLength: 5000
         priority:
-          allOf:
-          - $ref: '#/components/schemas/PriorityEnum'
+          enum:
+          - LOW
+          - NORMAL
+          - HIGH
+          - URGENT
+          type: string
+          x-spec-enum-id: e691f1db2efeb821
           default: NORMAL
           description: |-
             优先级
@@ -21680,16 +21630,6 @@ components:
       - updated_at
       - user_public_id
       - version
-    TargetRoleEnum:
-      enum:
-      - USER
-      - PROVIDER
-      - ADMIN
-      type: string
-      description: |-
-        * `USER` - USER
-        * `PROVIDER` - PROVIDER
-        * `ADMIN` - ADMIN
     TokenPairResponse:
       type: object
       description: 登录或刷新后的令牌对响应。
@@ -21743,8 +21683,11 @@ components:
           type: string
           description: 热门搜索展示词
         hot_type:
-          allOf:
-          - $ref: '#/components/schemas/HotTypeEnum'
+          enum:
+          - AUTO
+          - MANUAL
+          type: string
+          x-spec-enum-id: 3d08383e00fbba58
           description: |-
             热门来源：自动热度或人工配置
 
@@ -21806,16 +21749,6 @@ components:
       - code
       - name
       - updated_at
-    TypeEnum:
-      enum:
-      - IMAGE
-      - VIDEO
-      - LINK
-      type: string
-      description: |-
-        * `IMAGE` - IMAGE
-        * `VIDEO` - VIDEO
-        * `LINK` - LINK
     UnreadConversation:
       type: object
       description: 单个订单会话未读摘要。
@@ -21849,24 +21782,6 @@ components:
       - conversation_count
       - items
       - total_unread
-    ValidityTypeEnum:
-      enum:
-      - FIXED_PERIOD
-      - ISSUE_RELATIVE
-      type: string
-      description: |-
-        * `FIXED_PERIOD` - FIXED_PERIOD
-        * `ISSUE_RELATIVE` - ISSUE_RELATIVE
-    ViewEnum:
-      enum:
-      - MONTH
-      - WEEK
-      - CUSTOM
-      type: string
-      description: |-
-        * `MONTH` - MONTH
-        * `WEEK` - WEEK
-        * `CUSTOM` - CUSTOM
     WalletResponse:
       type: object
       description: 用户钱包余额响应。
@@ -22021,8 +21936,11 @@ components:
           minLength: 1
           description: 微信 App SDK 返回的 state，必须与发起登录时一致
         platform:
-          allOf:
-          - $ref: '#/components/schemas/PlatformEnum'
+          enum:
+          - IOS
+          - ANDROID
+          type: string
+          x-spec-enum-id: 734de629f874d8d0
           description: |-
             客户端平台，仅用于审计，不参与身份信任判断
 
@@ -22058,8 +21976,11 @@ components:
       description: 服务者收入或普通用户推广收益提现申请。
       properties:
         account_type:
-          allOf:
-          - $ref: '#/components/schemas/AccountTypeEnum'
+          enum:
+          - PROVIDER_INCOME
+          - REFERRAL_REWARD
+          type: string
+          x-spec-enum-id: 1aade47e26bd27d1
           description: |-
             提现账户类型，服务者收入或普通用户推广收益
 
@@ -22244,3 +22165,84 @@ components:
       type: http
       scheme: bearer
       bearerFormat: opaque
+tags:
+- name: App端｜账号与安全
+  description: App 用户、服务者或无需登录的公开业务接口。
+- name: App端｜分享推广
+  description: App 用户、服务者或无需登录的公开业务接口。
+- name: App端｜个人中心
+  description: App 用户、服务者或无需登录的公开业务接口。
+- name: App端｜动态与社交
+  description: App 用户、服务者或无需登录的公开业务接口。
+- name: App端｜平台概览
+  description: App 用户、服务者或无需登录的公开业务接口。
+- name: App端｜首页与搜索
+  description: App 用户、服务者或无需登录的公开业务接口。
+- name: App端｜服务者工作台
+  description: App 用户、服务者或无需登录的公开业务接口。
+- name: App端｜入驻与实名
+  description: App 用户、服务者或无需登录的公开业务接口。
+- name: App端｜服务者与服务
+  description: App 用户、服务者或无需登录的公开业务接口。
+- name: App端｜订单与售后
+  description: App 用户、服务者或无需登录的公开业务接口。
+- name: App端｜支付与钱包
+  description: App 用户、服务者或无需登录的公开业务接口。
+- name: App端｜优惠券
+  description: App 用户、服务者或无需登录的公开业务接口。
+- name: App端｜会员
+  description: App 用户、服务者或无需登录的公开业务接口。
+- name: App端｜内容与举报
+  description: App 用户、服务者或无需登录的公开业务接口。
+- name: App端｜评价
+  description: App 用户、服务者或无需登录的公开业务接口。
+- name: App端｜资讯
+  description: App 用户、服务者或无需登录的公开业务接口。
+- name: App端｜订单聊天
+  description: App 用户、服务者或无需登录的公开业务接口。
+- name: App端｜客服工单
+  description: App 用户、服务者或无需登录的公开业务接口。
+- name: App端｜地址搜索
+  description: App 用户、服务者或无需登录的公开业务接口。
+- name: App端｜媒体资源
+  description: App 用户、服务者或无需登录的公开业务接口。
+- name: App端｜公开信息
+  description: App 用户、服务者或无需登录的公开业务接口。
+- name: 管理端｜角色与审计
+  description: 管理后台接口，需要管理员 Bearer 权限。
+- name: 管理端｜登录与安全
+  description: 管理后台接口，需要管理员 Bearer 权限。
+- name: 管理端｜数据看板
+  description: 管理后台接口，需要管理员 Bearer 权限。
+- name: 管理端｜用户管理
+  description: 管理后台接口，需要管理员 Bearer 权限。
+- name: 管理端｜服务者与服务
+  description: 管理后台接口，需要管理员 Bearer 权限。
+- name: 管理端｜订单与售后
+  description: 管理后台接口，需要管理员 Bearer 权限。
+- name: 管理端｜优惠券
+  description: 管理后台接口，需要管理员 Bearer 权限。
+- name: 管理端｜会员
+  description: 管理后台接口，需要管理员 Bearer 权限。
+- name: 管理端｜财务与提现
+  description: 管理后台接口，需要管理员 Bearer 权限。
+- name: 管理端｜内容与举报
+  description: 管理后台接口，需要管理员 Bearer 权限。
+- name: 管理端｜资讯管理
+  description: 管理后台接口，需要管理员 Bearer 权限。
+- name: 管理端｜推广奖励
+  description: 管理后台接口，需要管理员 Bearer 权限。
+- name: 管理端｜实名与入驻
+  description: 管理后台接口，需要管理员 Bearer 权限。
+- name: 管理端｜系统设置
+  description: 管理后台接口，需要管理员 Bearer 权限。
+- name: 管理端｜地址搜索配置
+  description: 管理后台接口，需要管理员 Bearer 权限。
+- name: 管理端｜搜索配置
+  description: 管理后台接口，需要管理员 Bearer 权限。
+- name: 管理端｜客服工单
+  description: 管理后台接口，需要管理员 Bearer 权限。
+- name: 系统｜健康检查
+  description: 系统健康、开发辅助或公开元数据接口。
+- name: 系统｜开发辅助
+  description: 系统健康、开发辅助或公开元数据接口。

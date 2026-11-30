@@ -16,6 +16,7 @@ from backend.content.models import Moment
 from backend.locations.services import get_provider_location_coordinates
 from backend.media.services import get_media_payloads, get_recent_media_payloads
 from backend.providers.models import ProviderProfile
+from backend.social.services import favorited_provider_ids
 
 
 def _invalid(field: str, message: str) -> ApiError:
@@ -134,6 +135,7 @@ def home_card_payload(
     profile: ProviderProfile,
     request: HttpRequest | None = None,
     viewer_coordinates: tuple[float, float] | None = None,
+    is_favorited: bool = False,
 ) -> dict[str, Any]:
     """生成首页服务者卡片，照片只返回最近 3 到 5 张相关媒体。"""
 
@@ -204,6 +206,9 @@ def home_card_payload(
         "distance_km": distance_km,
         "distance_text": distance_text,
         "rating": None,
+        "viewer_state": {
+            "is_favorited": is_favorited,
+        },
     }
 
 
@@ -211,11 +216,20 @@ def home_feed_payloads(
     profiles: list[ProviderProfile],
     request: HttpRequest | None = None,
     viewer_coordinates: tuple[float, float] | None = None,
+    viewer: Any | None = None,
 ) -> list[dict[str, Any]]:
     """为当前页服务者生成首页卡片。"""
-
+    favorite_provider_ids = favorited_provider_ids(
+        viewer=viewer,
+        provider_public_ids=[profile.user.public_id for profile in profiles],
+    )
     return [
-        home_card_payload(profile, request, viewer_coordinates=viewer_coordinates)
+        home_card_payload(
+            profile,
+            request,
+            viewer_coordinates=viewer_coordinates,
+            is_favorited=str(profile.user.public_id) in favorite_provider_ids,
+        )
         for profile in profiles
     ]
 

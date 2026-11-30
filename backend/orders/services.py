@@ -16,7 +16,11 @@ from django.utils import timezone
 
 from backend.accounts.models import User
 from backend.catalog.models import ProviderService, ServiceCategory, ServiceTag
-from backend.catalog.services import format_price_amount, service_payload
+from backend.catalog.services import (
+    format_price_amount,
+    record_completed_service_sale,
+    service_payload,
+)
 from backend.common.context import current_trace_id
 from backend.common.crypto import decrypt_text, sensitive_fingerprint
 from backend.common.display import enum_label
@@ -1368,10 +1372,12 @@ def transition_order(
             )
             create_provider_order_earning(order)
             create_referral_reward_for_completed_order(order=order)
+            record_completed_service_sale(order=order)
             record_provider_event(
                 provider_user_id=order.provider_user_id,
                 event_type="ORDER_COMPLETED",
                 biz_id=str(order.order_no),
+                service_public_id=str(order.service.public_id) if order.service else None,
             )
             _mark_schedule_slots(
                 order,

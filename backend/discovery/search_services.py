@@ -113,7 +113,7 @@ def search_all_payload(
         "keyword": display,
         "providers": {
             "total": provider_total,
-            "items": home_feed_payloads(provider_items, request),
+            "items": home_feed_payloads(provider_items, request, viewer=viewer),
             "has_more": provider_total > len(provider_items),
         },
         "moments": {
@@ -146,6 +146,7 @@ def search_provider_payload(
         payload_builder=lambda items, current_request, current_viewer: home_feed_payloads(
             items,
             current_request,
+            viewer=current_viewer,
         ),
         request=request,
         view=view,

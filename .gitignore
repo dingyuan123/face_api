@@ -19,6 +19,7 @@ var/media/
 secret/
 h5/.DS_Store
 face_admin/
+tools/ffmpeg/
 api.zip
 .tmp-alipay-sdk/
 

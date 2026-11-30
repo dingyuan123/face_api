@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import struct
 import time
 import uuid
 from datetime import timedelta
@@ -60,6 +61,50 @@ def image_bytes(
     return output.getvalue()
 
 
+def mp4_box(box_type: bytes, payload: bytes) -> bytes:
+    """生成用于元数据解析测试的 MP4 box。"""
+    return struct.pack(">I", 8 + len(payload)) + box_type + payload
+
+
+def mp4_video_bytes(
+    *,
+    duration_ms: int = 18600,
+    width: int = 1080,
+    height: int = 1920,
+    video_codec: bytes = b"avc1",
+    audio_codec: bytes = b"mp4a",
+    faststart: bool = True,
+) -> bytes:
+    """生成包含真实时长和视频轨道尺寸的最小 MP4 测试文件。"""
+    ftyp = mp4_box(b"ftyp", b"isom\0\0\0\0isommp42")
+    mvhd = mp4_box(
+        b"mvhd",
+        b"\0\0\0\0" + struct.pack(">IIII", 0, 0, 1000, duration_ms),
+    )
+    tkhd = mp4_box(
+        b"tkhd",
+        b"\0\0\0\0"
+        + struct.pack(">IIIII", 0, 0, 1, 0, duration_ms)
+        + b"\0" * 8
+        + struct.pack(">hhhh", 0, 0, 0, 0)
+        + b"\0" * 36
+        + struct.pack(">II", width << 16, height << 16),
+    )
+    video_entry = mp4_box(video_codec, b"\0" * 16)
+    audio_entry = mp4_box(audio_codec, b"\0" * 16)
+    stsd = mp4_box(
+        b"stsd",
+        b"\0\0\0\0" + struct.pack(">I", 2) + video_entry + audio_entry,
+    )
+    stbl = mp4_box(b"stbl", stsd)
+    minf = mp4_box(b"minf", stbl)
+    mdia = mp4_box(b"mdia", minf)
+    trak = mp4_box(b"trak", tkhd + mdia)
+    moov = mp4_box(b"moov", mvhd + trak)
+    mdat = mp4_box(b"mdat", b"\0" * 1024)
+    return ftyp + moov + mdat if faststart else ftyp + mdat + moov
+
+
 def upload(
     client: APIClient,
     user: User,
@@ -79,6 +124,126 @@ def upload(
         format="multipart",
         **headers,
     )
+
+
+def upload_video(
+    client: APIClient,
+    user: User,
+    *,
+    data: bytes | None = None,
+    key: str | None = None,
+):
+    headers = auth_headers(user)
+    if key:
+        headers["HTTP_IDEMPOTENCY_KEY"] = key
+    return client.post(
+        reverse("v1:media-uploads"),
+        {
+            "purpose": MediaAsset.Purpose.MOMENT_VIDEO,
+            "file": SimpleUploadedFile(
+                "moment.mp4",
+                data or mp4_video_bytes(),
+                "video/mp4",
+            ),
+        },
+        format="multipart",
+        **headers,
+    )
+
+
+@override_settings(MEDIA_ROOT="var/test-media")
+def test_upload_video_reads_metadata_and_replays_idempotently(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = APIClient()
+    user = create_user("media-video-user")
+    monkeypatch.setattr(
+        "backend.media.services.extract_video_poster",
+        lambda *args, **kwargs: image_bytes(size=(1080, 1920)),
+    )
+
+    first = upload_video(client, user, key="video-1")
+    replay = upload_video(client, user, key="video-1")
+    first_data = first.json()["data"]
+    replay_data = replay.json()["data"]
+
+    assert first.status_code == 201
+    assert replay.status_code == 200
+    assert replay_data["media_id"] == first_data["media_id"]
+    assert first_data["media_type"] == "VIDEO"
+    assert first_data["content_type"] == "video/mp4"
+    assert first_data["duration_seconds"] == 18.6
+    assert first_data["width"] == 1080
+    assert first_data["height"] == 1920
+    assert first_data["video_codec"] == "H264"
+    assert first_data["audio_codec"] == "AAC"
+    assert first_data["is_faststart"] is True
+    assert first_data["poster_url"]
+
+
+@override_settings(
+    MEDIA_ROOT="var/test-media",
+    MOMENT_VIDEO_FFMPEG_PATH="ffmpeg",
+    MOMENT_VIDEO_REMUX_TIMEOUT_SECONDS=5,
+)
+def test_upload_video_remuxes_non_faststart_and_supports_byte_range(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = APIClient()
+    user = create_user("media-video-faststart-user")
+    source = mp4_video_bytes(faststart=False)
+    faststart = mp4_video_bytes()
+    monkeypatch.setattr(
+        "backend.media.services.remux_mp4_faststart",
+        lambda *args, **kwargs: faststart,
+    )
+    monkeypatch.setattr(
+        "backend.media.services.extract_video_poster",
+        lambda *args, **kwargs: image_bytes(size=(1080, 1920)),
+    )
+
+    uploaded = upload_video(client, user, data=source)
+    data = uploaded.json()["data"]
+    ranged = client.get(data["display_url"], HTTP_RANGE="bytes=0-9")
+
+    assert uploaded.status_code == 201
+    assert data["is_faststart"] is True
+    assert ranged.status_code == 206
+    assert ranged["Content-Range"].startswith("bytes 0-9/")
+    assert ranged["Accept-Ranges"] == "bytes"
+
+
+@override_settings(MEDIA_ROOT="var/test-media")
+def test_upload_video_rejects_unsupported_codec() -> None:
+    client = APIClient()
+    user = create_user("media-video-codec-user")
+
+    response = upload_video(
+        client,
+        user,
+        data=mp4_video_bytes(video_codec=b"av01"),
+    )
+
+    assert response.status_code == 400
+    assert response.json()["code"] == "MEDIA_VIDEO_CODEC_UNSUPPORTED"
+
+
+@override_settings(
+    MEDIA_ROOT="var/test-media",
+    MOMENT_VIDEO_MAX_UPLOAD_BYTES=2048,
+    MOMENT_VIDEO_MAX_DURATION_SECONDS=60,
+)
+def test_upload_video_rejects_invalid_and_too_long_video() -> None:
+    client = APIClient()
+    user = create_user("media-video-invalid-user")
+
+    invalid = upload_video(client, user, data=b"bad")
+    too_long = upload_video(client, user, data=mp4_video_bytes(duration_ms=61000))
+
+    assert invalid.status_code == 400
+    assert invalid.json()["code"] == "MEDIA_UPLOAD_INVALID"
+    assert too_long.status_code == 400
+    assert too_long.json()["code"] == "MEDIA_UPLOAD_INVALID"
 
 
 @override_settings(MEDIA_ROOT="var/test-media")

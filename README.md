@@ -124,6 +124,10 @@ python -m venv .venv
 - ReDoc 文档：<http://localhost:8000/api/v1/redoc/>
 - OpenAPI Schema：<http://localhost:8000/api/v1/schema/>
 
+Swagger 和 OpenAPI 接口按“调用端｜业务模块”分组，例如 `App端｜订单与售后`、
+`管理端｜财务与提现`、`系统｜健康检查`。App端包含普通用户、服务者和公开接口；
+管理端需要管理员 Bearer 权限；系统标签用于健康检查和开发辅助接口。
+
 `health/ready/` 返回 `200` 时，说明 PostgreSQL 和 Redis 都可以正常访问；如果返回 `503`，先检查数据库和 Redis 服务及 `.env` 配置。
 
 ### 7. 启动 Celery Worker
@@ -370,6 +374,7 @@ curl -i -N \
 - 开发路线图：`docs/development-roadmap.md`
 - 目录结构：`docs/codebase-structure.md`
 - 开发环境详细说明：`docs/development-setup.md`
+- 宝塔部署步骤：`docs/baota-deployment.md`
 
 ## 安全提示
 

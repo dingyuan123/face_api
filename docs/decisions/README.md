@@ -81,4 +81,6 @@
 - `0054-account-security-phone-password.md`：账号密码设置、找回密码和更换绑定手机号流程。
 - `0055-apple-login-nonce-compatibility.md`：UniApp Apple 登录 nonce 兼容与安全权衡。
 - `0056-production-password-login.md`：正式账号密码登录、统一错误和失败次数锁定。
+- `0058-completed-sales-and-home-favorite-state.md`：完成订单累计销量和首页服务者收藏状态。
+- `0059-video-moment-mvp.md`：视频动态 MP4 上传、独立封面和先审后发 MVP。
 

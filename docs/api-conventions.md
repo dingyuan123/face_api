@@ -129,7 +129,7 @@
 - `[DESIGN]` 上传只接受单帧 JPEG、PNG、WebP，并校验真实格式、尺寸、像素量和大小；服务端重新编码并移除 EXIF。
 - `[DESIGN]` 上传可携带 `Idempotency-Key`；同用户、同用途、同内容去重，同键不同内容返回 409。
 - `[DESIGN]` `GET /api/v1/media/{media_id}/content/` 返回原图内容，只允许上传者或 `is_staff` 访问，并设置 `private, no-store`。
-- `[DESIGN]` `display_url` 指向 `GET /api/v1/media/display/{media_id}/`，带 `expires/key_version/signature` 查询参数，不要求 Authorization，有效期内可重复加载。
+- `[DESIGN]` `display_url` 指向 `GET /api/v1/media/display/{media_id}/`，带 `expires/key_version/signature` 查询参数，不要求 Authorization；图片默认 10 分钟、视频默认 30 分钟，剩余有效期不足一半时自动重新签发。
 - `[DESIGN]` `display_url_expires_at` 返回 RFC 3339 过期时间；前端过期后重新请求业务接口获取新地址。
 - `[DESIGN]` 后续接入 OSS/COS 时保持 `media_id` 和业务接口不变，通过存储适配器或短期签名 URL 替换本地内容读取。
 - `[DESIGN]` 接口不返回身份证、人脸、完整手机号、银行卡、精确位置或第三方原始凭据；后台查看需单独权限和审计。
@@ -261,6 +261,11 @@
 - `[DESIGN]` 动态邻居接口使用 `published_at DESC, public_id DESC` 稳定顺序，并返回 `feed_context` 保持分类、关键词和排序一致。
 - `[DESIGN]` 公开动态列表支持 `tab=RECOMMENDED/FOLLOWING/NEARBY`；当前推荐使用 NEWEST，附近使用城市代码，关注暂未开放。
 - `[DESIGN]` 动态列表、详情和相邻动态响应包含 `viewer_state`：`is_liked`、`is_favorited`、`is_following`；服务端依据登录会话计算，未登录时均返回 `false`。
+- `[DESIGN]` 视频动态使用 `type=VIDEO`，`media` 中只有一个 `media_type=VIDEO` 的 MP4 媒体并返回 `duration_seconds`、`poster_url` 和短期播放地址；`cover_media` 优先使用用户选择的图片，未选择时使用视频首帧封面。
+- `[DESIGN]` `MediaAssetSummary.poster_url` 是视频首帧封面的短期签名地址，与视频 `display_url` 同规格同期限；图片媒体返回 `null`。
+- `[DESIGN]` 动态视频只接受 H.264 视频轨和 AAC 音轨；非 faststart 的兼容编码通过 FFmpeg 无损重封装，AV1/HEVC 等编码返回 `MEDIA_VIDEO_CODEC_UNSUPPORTED`。
+- `[DESIGN]` 媒体内容和签名展示地址支持单段 HTTP Range，返回 `206 Partial Content`，供 iOS 播放器分段加载。
+- `[DESIGN]` 视频动态发布后进入 PENDING，管理员审核通过后才进入公开动态列表。
 - `[DESIGN]` 评论列表和发表响应包含评论用户公开摘要 `user.public_id`、`user.nickname`、`user.avatar_media`；`user_public_id` 继续保留用于兼容，响应不得包含用户敏感信息。
 
 - `[DESIGN]` 服务价格响应使用 `pricing_unit=HOUR`、`price.currency/price.amount_minor`，另提供只读每小时 `price_display`；不接受 `68.00` 字符串作为唯一金额来源。
@@ -275,6 +280,7 @@
 - `[DESIGN]` 服务状态操作只接受当前版本号，拒绝重复提交、越权、无效状态和并发覆盖。
 - `[DESIGN]` `provider-profile/me` 没有资料头像时，允许回退展示服务者申请头像，避免已上传申请头像在资料接口中丢失。
 - `[DESIGN]` 首页照片卡片按最近创建时间取最多 5 张，来源包括申请生活照、资料照片墙和服务相关媒体；没有完整动态数据时明确标记 `UNKNOWN/null`。
+- `[DESIGN]` 首页服务者卡片返回 `viewer_state.is_favorited`，服务端按当前 Bearer 登录用户计算服务者收藏状态；未登录时为 `false`。
 - `[DESIGN]` 服务列表为后台页码分页，返回 `items/total/page/page_size/summary`；公开列表仍使用游标分页。
 
 - `[DESIGN]` 排期日历支持 `view=MONTH/WEEK/CUSTOM`、锚点 `date`、自定义 `date_from/date_to` 和 IANA `timezone`；月历为自然月，周历固定 7 天，自定义范围最长 366 天。

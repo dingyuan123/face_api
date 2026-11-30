@@ -13,6 +13,7 @@ from backend.accounts.models import AuthToken, User
 from backend.accounts.services import _token_raw, hash_token
 from backend.catalog.models import ProviderService, ServiceCategory
 from backend.content.models import Moment
+from backend.content.services import review_moment
 from backend.media.models import MediaAsset
 from backend.profiles.models import UserProfile
 from backend.providers.models import ProviderProfile
@@ -96,6 +97,44 @@ def create_media(user: User, marker: str) -> str:
         sha256=content_hash,
         request_fingerprint=content_hash,
     )
+    return media_id
+
+
+def create_video_media(user: User, marker: str, *, with_poster: bool = True) -> str:
+    media_id = str(uuid.uuid4())
+    content_hash = uuid.uuid4().hex + uuid.uuid4().hex
+    asset = MediaAsset.objects.create(
+        public_id=media_id,
+        owner=user,
+        purpose=MediaAsset.Purpose.MOMENT_VIDEO,
+        storage_key=f"moment-video/{user.id}/{media_id}",
+        content_type="video/mp4",
+        extension="mp4",
+        byte_size=1024 * 1024,
+        width=1080,
+        height=1920,
+        duration_ms=15000,
+        sha256=content_hash,
+        request_fingerprint=content_hash,
+    )
+    if with_poster:
+        poster_id = str(uuid.uuid4())
+        poster_hash = uuid.uuid4().hex + uuid.uuid4().hex
+        poster = MediaAsset.objects.create(
+            public_id=poster_id,
+            owner=user,
+            purpose=MediaAsset.Purpose.MOMENT_IMAGE,
+            storage_key=f"moment-video-poster/{user.id}/{poster_id}",
+            content_type="image/jpeg",
+            extension="jpg",
+            byte_size=2048,
+            width=1080,
+            height=1920,
+            sha256=poster_hash,
+            request_fingerprint=poster_hash,
+        )
+        asset.poster_media = poster
+        asset.save(update_fields=["poster_media"])
     return media_id
 
 
@@ -184,6 +223,116 @@ def test_provider_can_create_publish_and_query_image_moment() -> None:
     assert public_list.status_code == 200
     assert public_list.json()["data"][0]["id"] == moment_id
     assert public_detail.status_code == 200
+
+
+def test_video_moment_requires_review_and_returns_playback_metadata() -> None:
+    client = APIClient()
+    user = create_user("moment-video-user")
+    admin = create_user("moment-video-admin", is_staff=True)
+    video_media_id = create_video_media(user, "video")
+    cover_media_id = create_media(user, "video-cover")
+    body = {
+        "type": "VIDEO",
+        "category_code": "SPORT",
+        "content": "视频动态需要审核后公开。",
+        "cover_media_id": cover_media_id,
+        "media_ids": [video_media_id],
+        "tag_codes": ["SPORT"],
+    }
+
+    created = client.post(
+        reverse("v1:provider-moments"),
+        body,
+        format="json",
+        **auth_headers(user),
+    )
+    moment_id = created.json()["data"]["id"]
+    published = client.post(
+        reverse("v1:provider-moment-publish", args=[moment_id]),
+        {"expected_version": 1},
+        format="json",
+        **auth_headers(user),
+    )
+    before_review = client.get(reverse("v1:public-moment-detail", args=[moment_id]))
+    approved = review_moment(
+        moment_id=moment_id,
+        approve=True,
+        reviewer=admin,
+        expected_version=2,
+    )
+    detail = client.get(reverse("v1:public-moment-detail", args=[moment_id]))
+
+    assert created.status_code == 201
+    assert published.status_code == 200
+    assert published.json()["data"]["status"] == "PENDING"
+    assert before_review.status_code == 404
+    assert approved.status == Moment.Status.PUBLISHED
+    assert detail.status_code == 200
+    assert detail.json()["data"]["type"] == "VIDEO"
+    assert detail.json()["data"]["cover_media"]["media_id"] == cover_media_id
+    video = detail.json()["data"]["media"][0]
+    assert video["media_type"] == "VIDEO"
+    assert video["duration_seconds"] == 15
+    assert video["display_url"]
+
+
+def test_video_moment_uses_generated_poster_when_cover_is_omitted() -> None:
+    client = APIClient()
+    user = create_user("moment-video-auto-cover-user")
+    video_media_id = create_video_media(user, "auto-cover")
+    video_asset = MediaAsset.objects.get(public_id=video_media_id)
+    poster_id = str(video_asset.poster_media.public_id)
+
+    created = client.post(
+        reverse("v1:provider-moments"),
+        {
+            "type": "VIDEO",
+            "category_code": "SPORT",
+            "content": "未指定封面时使用视频首帧。",
+            "media_ids": [video_media_id],
+        },
+        format="json",
+        **auth_headers(user),
+    )
+
+    assert created.status_code == 201
+    assert created.json()["data"]["cover_media"]["media_id"] == poster_id
+    assert created.json()["data"]["media"][0]["poster_url"]
+
+
+def test_video_moment_rejects_multiple_or_non_video_media() -> None:
+    client = APIClient()
+    user = create_user("moment-video-validation-user")
+    video_media_id = create_video_media(user, "invalid-video")
+    image_media_id = create_media(user, "invalid-video-image")
+
+    multiple = client.post(
+        reverse("v1:provider-moments"),
+        {
+            "type": "VIDEO",
+            "category_code": "SPORT",
+            "content": "视频动态媒体数量错误。",
+            "cover_media_id": image_media_id,
+            "media_ids": [video_media_id, image_media_id],
+        },
+        format="json",
+        **auth_headers(user),
+    )
+    non_video = client.post(
+        reverse("v1:provider-moments"),
+        {
+            "type": "VIDEO",
+            "category_code": "SPORT",
+            "content": "视频动态媒体用途错误。",
+            "cover_media_id": image_media_id,
+            "media_ids": [image_media_id],
+        },
+        format="json",
+        **auth_headers(user),
+    )
+
+    assert multiple.status_code == 400
+    assert non_video.status_code == 400
 
 
 def test_moment_categories_and_public_tabs_are_configurable() -> None:

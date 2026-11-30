@@ -44,6 +44,39 @@ def social_counts(user: User) -> dict[str, int]:
     }
 
 
+def favorited_target_ids(
+    *,
+    viewer: User | None,
+    target_type: str,
+    target_ids: list[Any],
+) -> set[str]:
+    """批量返回当前用户已收藏的目标公开 UUID，供列表页展示收藏状态。"""
+    normalized_target_ids = {str(target_id) for target_id in target_ids if target_id}
+    if (
+        viewer is None
+        or not getattr(viewer, "is_authenticated", False)
+        or not normalized_target_ids
+    ):
+        return set()
+    return {
+        str(target_id)
+        for target_id in Favorite.objects.filter(
+            user=viewer,
+            target_type=target_type,
+            target_id__in=normalized_target_ids,
+        ).values_list("target_id", flat=True)
+    }
+
+
+def favorited_provider_ids(*, viewer: User | None, provider_public_ids: list[Any]) -> set[str]:
+    """批量返回当前用户已收藏的服务者公开 UUID。"""
+    return favorited_target_ids(
+        viewer=viewer,
+        target_type=Favorite.TargetType.PROVIDER,
+        target_ids=provider_public_ids,
+    )
+
+
 def _get_target_user(public_id: str) -> User:
     user = User.objects.filter(public_id=public_id).first()
     if user is None:

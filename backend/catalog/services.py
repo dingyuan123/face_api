@@ -8,7 +8,7 @@ from typing import Any
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, F, Q, Sum
 from django.http import HttpRequest
 from django.utils import timezone
 
@@ -44,6 +44,43 @@ class ServiceUpdateResult:
     service: ProviderService
     changed: bool
     reused: bool = False
+
+
+def record_completed_service_sale(*, order: Any) -> bool:
+    """订单首次进入已完成状态后累计对应服务销量，退款不回退累计值。"""
+    service_id = getattr(order, "service_id", None)
+    if service_id is None or getattr(order, "status", "") != "COMPLETED":
+        return False
+    updated = ProviderService.objects.filter(pk=service_id).update(
+        sold_count=F("sold_count") + 1,
+    )
+    return updated == 1
+
+
+def rebuild_completed_service_sold_counts(*, dry_run: bool = False) -> dict[str, int]:
+    """按已完成订单重新计算全部服务累计销量，可安全重复执行。"""
+    services = list(
+        ProviderService.objects.annotate(
+            completed_order_count=Count(
+                "orders",
+                filter=Q(orders__status="COMPLETED"),
+                distinct=True,
+            )
+        ).only("id", "sold_count")
+    )
+    changed = [
+        service for service in services if service.sold_count != service.completed_order_count
+    ]
+    if not dry_run and changed:
+        with transaction.atomic():
+            for service in changed:
+                service.sold_count = service.completed_order_count
+            ProviderService.objects.bulk_update(changed, ["sold_count"])
+    return {
+        "service_count": len(services),
+        "changed_count": len(changed),
+        "dry_run": int(dry_run),
+    }
 
 
 def service_category_payload(category: ServiceCategory) -> dict[str, Any]:

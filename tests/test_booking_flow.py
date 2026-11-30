@@ -247,6 +247,16 @@ def test_booking_order_can_be_paid_completed_and_reviewed() -> None:
         expected_version=completed_by_provider.version,
         action="confirm",
     )
+    service.refresh_from_db()
+    assert service.sold_count == 1
+    service.sold_count = 0
+    service.save(update_fields=["sold_count", "updated_at"])
+    call_command(
+        "rebuild_service_sold_counts",
+        stdout=StringIO(),
+    )
+    service.refresh_from_db()
+    assert service.sold_count == 1
     review = create_review(
         user=customer,
         order_no=str(created.order.order_no),

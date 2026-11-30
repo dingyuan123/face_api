@@ -30,6 +30,7 @@ from backend.content.models import (
 from backend.identity.models import IdentityVerification
 from backend.media.services import (
     MOMENT_IMAGE,
+    MOMENT_VIDEO,
     get_available_media_for_purposes,
     get_media_payloads,
     mark_media_referenced,
@@ -77,9 +78,10 @@ def validate_moment_payload(user: User, payload: dict[str, Any]) -> dict[str, An
     """校验动态文案、媒体、标签和可选挂载服务。"""
 
     normalized = dict(payload)
-    if normalized.get("type", "IMAGE_TEXT") != "IMAGE_TEXT":
-        raise _invalid("type", "当前仅支持图文动态")
-    normalized["type"] = "IMAGE_TEXT"
+    moment_type = str(normalized.get("type", "IMAGE_TEXT")).upper()
+    if moment_type not in Moment.Type.values:
+        raise _invalid("type", "动态类型不存在")
+    normalized["type"] = moment_type
     content = str(normalized.get("content", "")).strip()
     if not 1 <= len(content) <= settings.MOMENT_CONTENT_MAX_LENGTH:
         raise _invalid(
@@ -100,28 +102,52 @@ def validate_moment_payload(user: User, payload: dict[str, Any]) -> dict[str, An
     if not isinstance(media_ids, list):
         raise _invalid("media_ids", "动态媒体必须是媒体 ID 列表")
     normalized_media_ids = [str(item).strip() for item in media_ids]
-    if not (
-        settings.MOMENT_IMAGE_MIN_COUNT
-        <= len(normalized_media_ids)
-        <= settings.MOMENT_IMAGE_MAX_COUNT
-    ):
-        raise _invalid(
-            "media_ids",
-            f"动态图片必须为 {settings.MOMENT_IMAGE_MIN_COUNT} 到 "
-            f"{settings.MOMENT_IMAGE_MAX_COUNT} 张",
-        )
     if len(set(normalized_media_ids)) != len(normalized_media_ids):
         raise _invalid("media_ids", "动态媒体不能重复")
-    get_available_media_for_purposes(
-        user=user,
-        purposes={MOMENT_IMAGE},
-        media_ids=normalized_media_ids,
-    )
     normalized["media_ids"] = normalized_media_ids
-    cover_media_id = str(normalized.get("cover_media_id") or normalized_media_ids[0]).strip()
-    if cover_media_id not in normalized_media_ids:
-        raise _invalid("cover_media_id", "封面必须是当前动态图片")
-    normalized["cover_media_id"] = cover_media_id
+    if moment_type == Moment.Type.IMAGE_TEXT:
+        if not (
+            settings.MOMENT_IMAGE_MIN_COUNT
+            <= len(normalized_media_ids)
+            <= settings.MOMENT_IMAGE_MAX_COUNT
+        ):
+            raise _invalid(
+                "media_ids",
+                f"动态图片必须为 {settings.MOMENT_IMAGE_MIN_COUNT} 到 "
+                f"{settings.MOMENT_IMAGE_MAX_COUNT} 张",
+            )
+        get_available_media_for_purposes(
+            user=user,
+            purposes={MOMENT_IMAGE},
+            media_ids=normalized_media_ids,
+        )
+        cover_media_id = str(normalized.get("cover_media_id") or normalized_media_ids[0]).strip()
+        if cover_media_id not in normalized_media_ids:
+            raise _invalid("cover_media_id", "封面必须是当前动态图片")
+        normalized["cover_media_id"] = cover_media_id
+        normalized["media_type"] = MomentMedia.MediaType.IMAGE
+    else:
+        if len(normalized_media_ids) != 1:
+            raise _invalid("media_ids", "视频动态必须且只能包含 1 个 MP4 视频")
+        video_assets = get_available_media_for_purposes(
+            user=user,
+            purposes={MOMENT_VIDEO},
+            media_ids=normalized_media_ids,
+        )
+        cover_media_id = str(normalized.get("cover_media_id") or "").strip()
+        if cover_media_id:
+            get_available_media_for_purposes(
+                user=user,
+                purposes={MOMENT_IMAGE},
+                media_ids=[cover_media_id],
+            )
+        else:
+            poster_media = video_assets[0].poster_media
+            if poster_media is None or poster_media.status != "AVAILABLE":
+                raise _invalid("cover_media_id", "视频封面生成失败，请重新上传视频")
+            cover_media_id = str(poster_media.public_id)
+        normalized["cover_media_id"] = cover_media_id
+        normalized["media_type"] = MomentMedia.MediaType.VIDEO
     if normalized.get("visibility", "PUBLIC") != "PUBLIC":
         raise _invalid("visibility", "当前仅支持公开动态")
     normalized["visibility"] = "PUBLIC"
@@ -215,7 +241,8 @@ def _moment_payload(
     viewer: User | None = None,
     viewer_state: dict[str, bool] | None = None,
 ) -> dict[str, Any]:
-    media_ids = [link.media_id for link in moment.media_links.all().order_by("position", "id")]
+    media_links = list(moment.media_links.all().order_by("position", "id"))
+    media_ids = [link.media_id for link in media_links]
     tag_links = list(moment.tag_links.select_related("tag").order_by("position", "id"))
     provider_profile = getattr(moment.provider_user, "provider_profile", None)
     avatar_media_id = get_provider_avatar_media_id(moment.provider_user)
@@ -242,6 +269,13 @@ def _moment_payload(
     attached_service = (
         service_payload(moment.attached_service, request) if moment.attached_service else None
     )
+    media_payloads = get_media_payloads(media_ids, request)
+    media_types = {link.media_id: link.media_type for link in media_links}
+    for media_item in media_payloads:
+        media_item["media_type"] = media_types.get(
+            media_item["media_id"],
+            media_item["media_type"],
+        )
     return {
         "id": str(moment.public_id),
         "type": moment.type,
@@ -258,7 +292,7 @@ def _moment_payload(
         "cover_media": get_media_payloads([moment.cover_media_id], request)[0]
         if moment.cover_media_id
         else None,
-        "media": get_media_payloads(media_ids, request),
+        "media": media_payloads,
         "visibility": moment.visibility,
         "visibility_text": enum_label(Moment.Visibility, moment.visibility),
         "allow_recommend": moment.allow_recommend,
@@ -390,7 +424,12 @@ def create_moment(
             )
             MomentMedia.objects.bulk_create(
                 [
-                    MomentMedia(moment=moment, media_id=media_id, position=position)
+                    MomentMedia(
+                        moment=moment,
+                        media_id=media_id,
+                        media_type=payload["media_type"],
+                        position=position,
+                    )
                     for position, media_id in enumerate(payload["media_ids"])
                 ]
             )
@@ -514,7 +553,12 @@ def update_moment(
         moment.media_links.all().delete()
         MomentMedia.objects.bulk_create(
             [
-                MomentMedia(moment=moment, media_id=media_id, position=position)
+                MomentMedia(
+                    moment=moment,
+                    media_id=media_id,
+                    media_type=payload["media_type"],
+                    position=position,
+                )
                 for position, media_id in enumerate(payload["media_ids"])
             ]
         )
@@ -571,7 +615,10 @@ def publish_moment(
                 status_code=409,
             )
         previous_status = moment.status
-        if settings.MOMENT_REVIEW_MODE == "IMMEDIATE":
+        requires_review = (
+            settings.MOMENT_REVIEW_MODE != "IMMEDIATE" or moment.type == Moment.Type.VIDEO
+        )
+        if not requires_review:
             moment.status = Moment.Status.PUBLISHED
             moment.published_at = timezone.now()
             event_type = MomentEvent.EventType.PUBLISHED

@@ -62,6 +62,35 @@ class MediaAsset(models.Model):
     byte_size = models.PositiveIntegerField(db_comment="规范化媒体文件大小，单位为字节")
     width = models.PositiveIntegerField(db_comment="图片宽度，单位为像素")
     height = models.PositiveIntegerField(db_comment="图片高度，单位为像素")
+    duration_ms = models.PositiveIntegerField(
+        default=0,
+        db_comment="视频时长，单位为毫秒；图片保持 0",
+    )
+    video_codec = models.CharField(
+        max_length=16,
+        blank=True,
+        default="",
+        db_comment="视频编码 fourcc 或标准名称；图片为空",
+    )
+    audio_codec = models.CharField(
+        max_length=16,
+        blank=True,
+        default="",
+        db_comment="音频编码 fourcc 或标准名称；无音轨或图片为空",
+    )
+    is_faststart = models.BooleanField(
+        default=False,
+        db_comment="MP4 moov 元数据是否位于文件头部；图片保持 false",
+    )
+    poster_media = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="video_poster_for",
+        db_column="poster_media_id",
+        db_comment="视频首帧封面媒体；图片为空",
+    )
     sha256 = models.CharField(
         max_length=64, db_comment="规范化媒体内容 SHA-256 摘要，用于去重和完整性校验"
     )
