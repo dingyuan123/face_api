@@ -364,6 +364,27 @@ curl -i -N \
 因为该地址只接受 WebSocket 握手。若直接访问 `http://127.0.0.1:8000/ws/messages/` 能握手成功，
 而通过域名仍返回 `404`，问题就在 Nginx、Cloudflare Tunnel 或其他中间代理的 WebSocket 转发。
 
+### 宝塔 Nginx 下视频地址返回 `200` 而不是 `206`
+
+如果直接访问 Daphne 并携带 `X-Forwarded-Proto: https` 时视频 Range 请求返回 `206`，但正式域名返回 `200` 和全量文件，问题通常在 Nginx 或 Cloudflare，而不是 Django。
+
+在宝塔网站配置中为媒体路径增加：
+
+```nginx
+location /api/v1/media/ {
+    proxy_pass http://127.0.0.1:8000;
+    proxy_http_version 1.1;
+    proxy_set_header Range $http_range;
+    proxy_force_ranges on;
+    proxy_buffering off;
+    proxy_request_buffering off;
+    proxy_set_header Accept-Encoding "";
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+然后执行 `nginx -t` 和 `nginx -s reload`。验收时 `curl -H "Range: bytes=0-1023"` 必须返回 `206` 和 `Content-Range`。
+
 ## 项目文档
 
 - 架构说明：`docs/architecture.md`
@@ -375,6 +396,7 @@ curl -i -N \
 - 目录结构：`docs/codebase-structure.md`
 - 开发环境详细说明：`docs/development-setup.md`
 - 宝塔部署步骤：`docs/baota-deployment.md`
+- 项目交接和 Mac 开发说明：`docs/project-handoff.md`
 
 ## 安全提示
 

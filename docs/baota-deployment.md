@@ -223,6 +223,27 @@ map $http_upgrade $connection_upgrade {
 }
 ```
 
+媒体请求建议单独配置，避免图片、视频被普通代理缓存或丢弃 HTTP Range：
+
+```nginx
+location /api/v1/media/ {
+    proxy_pass http://127.0.0.1:8000;
+    proxy_http_version 1.1;
+
+    proxy_set_header Range $http_range;
+    proxy_force_ranges on;
+    proxy_buffering off;
+    proxy_request_buffering off;
+    proxy_set_header Accept-Encoding "";
+
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Host $host;
+}
+```
+
 网站的 `location /` 使用：
 
 ```nginx
@@ -250,12 +271,35 @@ nginx -s reload
 
 WebSocket 必须返回 `101 Switching Protocols`，否则先检查 Upgrade 头和 Daphne 进程。
 
+### 媒体地址返回 200 而不是 206
+
+现象：视频地址通过正式域名返回 `200` 和全量文件，iOS 无法起播；直接访问 Daphne 并携带 `X-Forwarded-Proto: https` 时返回 `206`。
+
+原因：后端 Range 处理正常，但宝塔 Nginx 没有把 Range 请求正确转发或直接缓存了媒体响应。
+
+处理：
+
+1. 使用上面的 `/api/v1/media/` 专用代理配置。
+2. 增加 `proxy_set_header Range $http_range`、`proxy_force_ranges on`、`proxy_buffering off`。
+3. 执行 `nginx -t && nginx -s reload`。
+4. 如果绕过本机 Nginx 后返回 `206`，但经过 Cloudflare 仍返回 `200`，继续检查 Cloudflare Tunnel、缓存规则或切换 OSS/CDN。
+
+验收命令：
+
+```bash
+curl -i -H "Range: bytes=0-1023" \
+  "https://你的域名/api/v1/media/display/<media_id>?expires=...&key_version=...&signature=..."
+```
+
+必须返回 `206 Partial Content` 和 `Content-Range: bytes 0-1023/<文件大小>`。
+
 ## 10. 验收清单
 
 - `GET /api/v1/health/ready/` 返回 `200`
 - `GET /api/v1/docs/` 可以打开 Swagger
 - `GET /api/v1/schema/` 可以下载 OpenAPI
 - HTTPS 媒体 `display_url` 和 `poster_url` 可以加载
+- 视频媒体 Range 请求返回 `206 Partial Content`
 - 视频上传成功，视频响应包含 `poster_url`
 - 视频动态发布进入 `PENDING`，管理员审核后才公开
 - WebSocket `/ws/messages/` 握手返回 `101`
