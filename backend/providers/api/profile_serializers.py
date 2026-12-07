@@ -33,26 +33,56 @@ class ProviderProfileInputSerializer(serializers.Serializer):
     )
     nickname = serializers.CharField(
         required=False,
-        help_text="服务者昵称，1 到 20 个字符，服务者之间忽略大小写唯一",
+        help_text="统一公开展示昵称，1 到 30 个字符，全平台忽略大小写唯一",
     )
     signature = serializers.CharField(
         required=False,
         allow_blank=True,
         max_length=100,
-        help_text="服务者个性签名，最多 100 个字符",
+        help_text="统一公开展示个性签名，最多 100 个字符",
     )
     introduction = serializers.CharField(
         required=False,
-        help_text="服务者个人介绍，20 到 200 个字符",
+        help_text="服务者个人介绍，长度由服务端配置，与服务者申请个人简介一致",
+    )
+    gender = serializers.ChoiceField(
+        choices=["MALE", "FEMALE"],
+        required=False,
+        allow_null=True,
+        help_text="共享公开展示性别",
+    )
+    age = serializers.IntegerField(
+        required=False,
+        allow_null=True,
+        min_value=18,
+        max_value=40,
+        help_text="共享年龄，范围 18 到 40",
+    )
+    height_cm = serializers.IntegerField(
+        required=False,
+        allow_null=True,
+        min_value=100,
+        max_value=250,
+        help_text="共享身高，单位厘米，范围 100 到 250",
+    )
+    occupation = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=50,
+        help_text="共享公开展示职业，最多 50 个字符",
+    )
+    accept_orders = serializers.BooleanField(
+        required=False,
+        help_text="是否接受新预约；关闭后不影响已有订单",
     )
     avatar_media_id = serializers.CharField(
         required=False,
-        help_text="本人上传的服务者资料头像或申请阶段头像媒体 ID",
+        help_text="共享公开展示头像，可复用用户头像或申请阶段头像媒体 ID",
     )
     photo_media_ids = serializers.ListField(
         child=serializers.CharField(),
         required=False,
-        help_text="服务者照片墙媒体 ID，可复用申请阶段生活照，必须为 3 到 6 张",
+        help_text="服务者照片墙媒体 ID，可复用申请阶段生活照，必须为 3 到 9 张",
     )
     category_codes = serializers.ListField(
         child=serializers.CharField(),
@@ -73,6 +103,11 @@ class ProviderProfileResponseSerializer(serializers.Serializer):
     nickname = serializers.CharField(allow_null=True, help_text="服务者昵称")
     signature = serializers.CharField(help_text="服务者个性签名")
     introduction = serializers.CharField(help_text="服务者个人介绍")
+    gender = serializers.CharField(allow_null=True, help_text="共享公开展示性别")
+    age = serializers.IntegerField(allow_null=True, help_text="共享年龄")
+    height_cm = serializers.IntegerField(allow_null=True, help_text="共享身高，单位厘米")
+    occupation = serializers.CharField(help_text="共享公开展示职业")
+    accept_orders = serializers.BooleanField(help_text="是否接受新预约")
     avatar_media = MediaAssetSummarySerializer(
         allow_null=True,
         help_text="服务者头像媒体摘要和临时展示地址",

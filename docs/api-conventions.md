@@ -180,6 +180,7 @@
 | `GET` | `/api/v1/provider-options/provider-tags/` | 公开 | 服务者资料标签配置 |
 | `GET` | `/api/v1/admin/provider-services/` | `is_staff` Bearer | 服务管理列表、筛选、分页和汇总 |
 | `GET` | `/api/v1/home/feed/` | 公开/可选 Bearer | 首页服务者卡片流 |
+| `POST` | `/api/v1/home/feed/` | 公开/可选 Bearer | 按浏览者临时坐标返回首页服务者卡片和模糊距离 |
 | `GET/POST` | `/api/v1/provider-moments/` | 服务者 Bearer | 动态列表、创建草稿 |
 | `GET/PATCH/DELETE` | `/api/v1/provider-moments/{moment_id}/` | 服务者 Bearer | 动态详情、修改、逻辑删除 |
 | `POST` | `/api/v1/provider-moments/{moment_id}/publish/` | 服务者 Bearer | 当前直接发布，未来可进入审核 |
@@ -278,7 +279,7 @@
 - `[DESIGN]` `contact.phone_dial/tel_uri` 只返回当前登录者需要联系的对方号码；订单进行中可拨号，订单完成后仅在评价窗口内可拨号。
 - `[DESIGN]` 订单履约状态不单独设置“待评价”；`progress.review_status` 使用 `NOT_AVAILABLE/NOT_REVIEWED/REVIEWED/EXPIRED` 派生展示状态和 `can_review`。
 - `[DESIGN]` 服务状态操作只接受当前版本号，拒绝重复提交、越权、无效状态和并发覆盖。
-- `[DESIGN]` `provider-profile/me` 没有资料头像时，允许回退展示服务者申请头像，避免已上传申请头像在资料接口中丢失。
+- `[DESIGN]` `provider-profile/me` 使用共享昵称、个性签名和头像；没有资料头像时允许回退展示服务者申请头像，申请生活照自动初始化 3 到 9 张照片墙。
 - `[DESIGN]` 首页照片卡片按最近创建时间取最多 5 张，来源包括申请生活照、资料照片墙和服务相关媒体；没有完整动态数据时明确标记 `UNKNOWN/null`。
 - `[DESIGN]` 首页服务者卡片返回 `viewer_state.is_favorited`，服务端按当前 Bearer 登录用户计算服务者收藏状态；未登录时为 `false`。
 - `[DESIGN]` 服务列表为后台页码分页，返回 `items/total/page/page_size/summary`；公开列表仍使用游标分页。
@@ -332,6 +333,7 @@
 ### 资讯接口
 
 - `[DESIGN]` App 只读接口为 `GET /api/v1/news/`、`GET /api/v1/news/{news_id}/`、`GET /api/v1/news/categories/` 和 `GET /api/v1/news/{news_id}/share/`。
+- `[DESIGN]` 管理员可通过 `GET/POST /api/v1/admin/news/categories/` 查看和新增资讯类目，通过 `PATCH /api/v1/admin/news/categories/{category_code}/` 修改名称、排序和启用状态；类目代码创建后不可修改，停用通过 `is_active=false`。
 - `[DESIGN]` 管理员接口为 `GET/POST /api/v1/admin/news/`、`GET/PATCH/DELETE /api/v1/admin/news/{news_id}/`、`POST .../publish/`、`POST .../reject/`。
 - `[DESIGN]` 外部来源和一键同步接口为 `GET/POST /api/v1/admin/news/sources/`、`PATCH /api/v1/admin/news/sources/{source_code}/`、`POST /api/v1/admin/news/sync/` 和 `GET /api/v1/admin/news/sync/{run_no}/`。
 - `[DESIGN]` 资讯创建支持 `Idempotency-Key`；编辑、审核和删除必须提交 `expected_version`，版本冲突返回 `NEWS_VERSION_CONFLICT`。
@@ -500,3 +502,14 @@
 - `[DESIGN]` 管理接口位于 `/admin/v1`，包括 `GET/POST /admin/v1/coupons/templates/`、`PATCH /admin/v1/coupons/templates/{template_no}/`、`POST /admin/v1/coupons/issue/`、`POST /admin/v1/coupons/{coupon_no}/revoke/`、`GET /admin/v1/coupons/redemptions/`、`GET/POST /admin/v1/membership/plans/`、`PATCH /admin/v1/membership/plans/{plan_no}/`、`GET /admin/v1/membership/purchases/`。
 - `[DESIGN]` 管理写操作需要 `admin.coupon.*` 或 `admin.membership.*` 权限、版本号、原因（撤销）和审计；优惠券和会员接口均不接受客户端金额、佣金或有效期。
 - `[DESIGN]` 会员购买支付响应包含支付单和 `NONE/NATIVE_PAY` 动作；会员购买不允许退款，支付回调按 `business_type` 幂等确认订单或会员购买。
+
+## 28. 时间区间预约
+
+- `[DESIGN][2026-12-03]` `POST /api/v1/orders/quotes/` 和 `POST /api/v1/orders/` 支持 `start_at + duration_minutes`，服务者不接受新预约时返回 `PROVIDER_NOT_ACCEPTING_ORDERS`。
+- `[DESIGN]` 新版订单不接受 `slot_id`，同一服务者的有效时间区间不能重叠；`slot_id/expected_slot_version` 仅保留旧版兼容路径。
+- `[DESIGN]` 服务者可通过 `PATCH /api/v1/provider-profile/me/` 修改 `accept_orders`；`availability_mode/availability_overrides` 本期只做数据预留。
+
+## 29. 共享公开资料字段
+
+- `[DESIGN][2026-12-03]` `GET/PATCH /api/v1/users/me/profile/` 和 `GET/PATCH /api/v1/provider-profile/me/` 返回并支持 `gender/age/height_cm/occupation`。
+- `[DESIGN]` `POST/PATCH /api/v1/provider-applications/` 必填 `gender/age/height_cm/occupation`；首页服务者卡片和公开服务者资料返回性别、年龄、身高和职业。

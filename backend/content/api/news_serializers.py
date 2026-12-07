@@ -15,6 +15,37 @@ class NewsCategoryResponseSerializer(serializers.Serializer):
     sort_order = serializers.IntegerField(help_text="资讯类目展示排序值")
 
 
+class NewsCategoryAdminInputSerializer(serializers.Serializer):
+    """管理员新增或修改资讯类目请求。"""
+
+    code = serializers.CharField(
+        required=False,
+        max_length=32,
+        help_text="资讯类目稳定代码，创建时必填，创建后不可修改",
+    )
+    name = serializers.CharField(
+        required=False,
+        max_length=50,
+        help_text="资讯类目展示名称",
+    )
+    sort_order = serializers.IntegerField(
+        required=False,
+        min_value=0,
+        help_text="资讯类目展示排序值，数值小的优先",
+    )
+    is_active = serializers.BooleanField(
+        required=False,
+        help_text="是否允许资讯关联和公开展示",
+    )
+
+
+class NewsCategoryAdminResponseSerializer(NewsCategoryResponseSerializer):
+    """管理员资讯类目配置响应。"""
+
+    is_active = serializers.BooleanField(help_text="是否允许资讯关联和公开展示")
+    updated_at = serializers.DateTimeField(help_text="资讯类目最近更新时间")
+
+
 class NewsAttachmentResponseSerializer(serializers.Serializer):
     """资讯图片、视频或链接附件响应。"""
 

@@ -41,6 +41,11 @@ class ProfileResponseSerializer(serializers.Serializer):
     )
     gender = serializers.CharField(allow_null=True, help_text="性别，只能为 MALE 或 FEMALE")
     age = serializers.IntegerField(allow_null=True, help_text="用户填写年龄，范围 18 到 40")
+    height_cm = serializers.IntegerField(
+        allow_null=True,
+        help_text="用户身高，单位厘米，范围 100 到 250",
+    )
+    occupation = serializers.CharField(help_text="公开职业展示名称，最多 50 个字符")
     city_code = serializers.CharField(help_text="城市稳定代码")
     city_name = serializers.CharField(allow_null=True, help_text="城市展示名称")
     signature = serializers.CharField(help_text="个性签名")
@@ -82,6 +87,19 @@ class ProfileUpdateRequestSerializer(serializers.Serializer):
         min_value=18,
         max_value=40,
         help_text="用户填写年龄，范围 18 到 40",
+    )
+    height_cm = serializers.IntegerField(
+        required=False,
+        allow_null=True,
+        min_value=100,
+        max_value=250,
+        help_text="用户身高，单位厘米，范围 100 到 250",
+    )
+    occupation = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=50,
+        help_text="公开职业展示名称，最多 50 个字符",
     )
     city_code = serializers.CharField(
         required=False,
@@ -141,6 +159,11 @@ class ProfileSharePosterResponseSerializer(serializers.Serializer):
     )
     nickname = serializers.CharField(help_text="用户昵称；未填写时使用默认展示名")
     age = serializers.IntegerField(allow_null=True, help_text="用户填写年龄；未填写时为空")
+    height_cm = serializers.IntegerField(
+        allow_null=True,
+        help_text="用户身高；未填写时为空",
+    )
+    occupation = serializers.CharField(help_text="公开职业展示名称，可为空字符串")
     city = serializers.CharField(help_text="城市展示名称，无配置时回退为城市代码")
     signature = serializers.CharField(help_text="个人个性签名，可为空字符串")
     interest_tags = serializers.ListField(

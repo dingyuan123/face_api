@@ -37,6 +37,28 @@ class ProviderApplication(models.Model):
         db_comment="申请状态：待审核、已通过、已拒绝或已取消",
     )
     introduction = models.TextField(db_comment="服务者个人简介")
+    gender = models.CharField(
+        max_length=16,
+        blank=True,
+        default="",
+        db_comment="申请公开性别快照：MALE 或 FEMALE；历史申请允许为空",
+    )
+    age = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        db_comment="申请年龄快照，范围 18 到 40 岁",
+    )
+    height_cm = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        db_comment="申请身高快照，单位厘米，范围 100 到 250",
+    )
+    occupation = models.CharField(
+        max_length=50,
+        blank=True,
+        default="",
+        db_comment="申请公开职业快照，最多 50 个字符",
+    )
     real_name_encrypted = models.TextField(db_comment="真实姓名密文；接口和日志不得返回明文")
     id_card_encrypted = models.TextField(db_comment="身份证号密文；接口和日志不得返回明文")
     id_card_hash = models.CharField(max_length=64, db_comment="身份证号带密钥 HMAC，用于受控查重")
@@ -110,6 +132,19 @@ class ProviderApplication(models.Model):
         db_table = "provider_applications"
         db_table_comment = "服务陪伴者入驻申请主表"
         constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.CheckConstraint(
+                condition=models.Q(age__isnull=True) | models.Q(age__gte=18, age__lte=40),
+                name="check_provider_application_age_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(height_cm__isnull=True)
+                | models.Q(height_cm__gte=100, height_cm__lte=250),
+                name="check_provider_application_height_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(gender__in=["", "MALE", "FEMALE"]),
+                name="check_provider_application_gender",
+            ),
             models.UniqueConstraint(
                 fields=["user"],
                 condition=models.Q(status__in=["PENDING", "APPROVED"]),
@@ -192,8 +227,8 @@ class ProviderProfile(models.Model):
         db_comment="服务者资料所属用户，一个用户只有一份服务者资料",
     )
     nickname = models.CharField(
-        max_length=20,
-        db_comment="服务者展示昵称，1 到 20 个字符且服务者之间忽略大小写唯一",
+        max_length=30,
+        db_comment="服务者展示昵称，1 到 30 个字符且服务者之间忽略大小写唯一",
     )
     signature = models.CharField(
         max_length=100,
@@ -201,12 +236,28 @@ class ProviderProfile(models.Model):
         default="",
         db_comment="服务者个性签名，最多 100 个字符",
     )
-    introduction = models.TextField(db_comment="服务者个人介绍，20 到 200 个字符")
+    introduction = models.TextField(
+        db_comment="服务者个人介绍，长度由服务端配置，与服务者申请个人简介一致"
+    )
     avatar_media_id = models.CharField(
         max_length=128,
         null=True,
         blank=True,
         db_comment="服务者资料头像媒体 UUID；允许复用申请头像，为空时展示最近申请头像",
+    )
+    accept_orders = models.BooleanField(
+        default=True,
+        db_comment="是否接受新预约；关闭后不影响已有订单",
+    )
+    availability_mode = models.CharField(
+        max_length=16,
+        default="ANY_TIME",
+        db_comment="预约可用时间模式；本期仅预留 CUSTOM 模式，不参与下单校验",
+    )
+    availability_overrides = models.JSONField(
+        default=list,
+        blank=True,
+        db_comment="预留的可约/不可约时间段配置；本期不消费，仅保留未来扩展能力",
     )
     version = models.PositiveIntegerField(default=1, db_comment="服务者资料乐观锁版本号")
     created_at = models.DateTimeField(auto_now_add=True, db_comment="服务者资料创建时间")

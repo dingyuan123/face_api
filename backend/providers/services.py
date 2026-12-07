@@ -34,6 +34,7 @@ from backend.media.services import (
     mark_media_referenced,
 )
 from backend.providers.models import ProviderApplication, ProviderApplicationEvent
+from backend.providers.profile_services import initialize_provider_profile_from_application
 
 REAL_NAME_PATTERN = re.compile(r"^[A-Za-z\u3400-\u9fff\u00b7\s]{2,30}$")
 MEDIA_ID_PATTERN = re.compile(
@@ -60,6 +61,8 @@ def validate_application_payload(payload: dict[str, Any]) -> dict[str, Any]:
     """校验并规范化申请资料，不保存或返回真实姓名和证件明文。"""
     details: dict[str, str] = {}
     introduction = str(payload.get("introduction", "")).strip()
+    gender = str(payload.get("gender", "")).strip().upper()
+    occupation = str(payload.get("occupation", "")).strip()
     real_name = str(payload.get("real_name", "")).strip()
     id_card_number = str(payload.get("id_card_number", "")).strip().upper()
     avatar_media_id = str(payload.get("avatar_media_id", "")).strip()
@@ -70,6 +73,25 @@ def validate_application_payload(payload: dict[str, Any]) -> dict[str, Any]:
         str(payload.get("emergency_contact_phone", "")).strip().replace(" ", "")
     )
     life_photo_media_ids = payload.get("life_photo_media_ids", [])
+    age_value = payload.get("age")
+    height_value = payload.get("height_cm")
+
+    if gender not in {"MALE", "FEMALE"}:
+        details["gender"] = "性别只能是 MALE 或 FEMALE"
+    try:
+        age = int(age_value)
+    except (TypeError, ValueError):
+        age = None
+    if age is None or not 18 <= age <= 40:
+        details["age"] = "年龄必须在 18 到 40 之间"
+    try:
+        height_cm = int(height_value)
+    except (TypeError, ValueError):
+        height_cm = None
+    if height_cm is None or not 100 <= height_cm <= 250:
+        details["height_cm"] = "身高必须在 100 到 250 厘米之间"
+    if not occupation or len(occupation) > 50:
+        details["occupation"] = "职业必须填写且不能超过 50 个字符"
 
     introduction_min = settings.PROVIDER_APPLICATION_INTRODUCTION_MIN_LENGTH
     introduction_max = settings.PROVIDER_APPLICATION_INTRODUCTION_MAX_LENGTH
@@ -115,6 +137,10 @@ def validate_application_payload(payload: dict[str, Any]) -> dict[str, Any]:
         )
     return {
         "introduction": introduction,
+        "gender": gender,
+        "age": age,
+        "height_cm": height_cm,
+        "occupation": occupation,
         "real_name": real_name,
         "id_card_number": id_card_number,
         "avatar_media_id": avatar_media_id,
@@ -265,6 +291,10 @@ def submit_provider_application(
                 user=user,
                 status=ProviderApplication.Status.PENDING,
                 introduction=payload["introduction"],
+                gender=payload["gender"],
+                age=payload["age"],
+                height_cm=payload["height_cm"],
+                occupation=payload["occupation"],
                 real_name_encrypted=encrypt_text(payload["real_name"]),
                 id_card_encrypted=encrypt_text(payload["id_card_number"]),
                 id_card_hash=hash_sensitive_text(payload["id_card_number"]),
@@ -390,6 +420,10 @@ def update_application(
             )
         previous_status = application.status
         application.introduction = payload["introduction"]
+        application.gender = payload["gender"]
+        application.age = payload["age"]
+        application.height_cm = payload["height_cm"]
+        application.occupation = payload["occupation"]
         application.real_name_encrypted = encrypt_text(payload["real_name"])
         application.id_card_encrypted = encrypt_text(payload["id_card_number"])
         application.id_card_hash = hash_sensitive_text(payload["id_card_number"])
@@ -516,6 +550,7 @@ def review_application(
                     "updated_at",
                 ]
             )
+            initialize_provider_profile_from_application(application)
         else:
             application.user.provider_status = User.ProviderStatus.REJECTED
             application.user.save(update_fields=["provider_status", "updated_at"])
@@ -534,6 +569,10 @@ def application_payload(
             "status": "NOT_SUBMITTED",
             "status_text": "未提交",
             "introduction": "",
+            "gender": None,
+            "age": None,
+            "height_cm": None,
+            "occupation": "",
             "avatar_media_id": None,
             "id_card_front_media_id": None,
             "id_card_back_media_id": None,
@@ -576,6 +615,10 @@ def application_payload(
         "status": application.status,
         "status_text": enum_label(ProviderApplication.Status, application.status),
         "introduction": application.introduction,
+        "gender": application.gender or None,
+        "age": application.age,
+        "height_cm": application.height_cm,
+        "occupation": application.occupation,
         "avatar_media_id": application.avatar_media_id,
         "id_card_front_media_id": application.id_card_front_media_id or None,
         "id_card_back_media_id": application.id_card_back_media_id or None,

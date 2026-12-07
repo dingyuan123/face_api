@@ -16,7 +16,12 @@ from backend.accounts.services import _token_raw, hash_token
 from backend.identity.models import IdentityVerification
 from backend.identity.services import review_real_name_verification
 from backend.media.models import MediaAsset
-from backend.providers.models import ProviderApplication, ProviderApplicationEvent
+from backend.providers.models import (
+    ProviderApplication,
+    ProviderApplicationEvent,
+    ProviderProfile,
+    ProviderProfileMedia,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -30,6 +35,10 @@ EMERGENCY_CONTACT_NAME = "王五"
 EMERGENCY_CONTACT_PHONE = "13900001234"
 APPLICATION_BODY = {
     "introduction": "我有丰富的陪伴服务经验, 沟通耐心。",
+    "gender": "MALE",
+    "age": 28,
+    "height_cm": 178,
+    "occupation": "摄影师",
     "real_name": REAL_NAME,
     "id_card_number": ID_CARD_NUMBER,
     "id_card_front_media_id": ID_CARD_FRONT_MEDIA_ID,
@@ -487,6 +496,22 @@ def test_admin_can_approve_and_application_event_is_recorded() -> None:
         event_type=ProviderApplicationEvent.EventType.APPROVED,
         actor=admin,
     ).exists()
+    profile = ProviderProfile.objects.get(user=user)
+    user_profile = user.profile
+    assert user_profile.gender == APPLICATION_BODY["gender"]
+    assert user_profile.age == APPLICATION_BODY["age"]
+    assert user_profile.height_cm == APPLICATION_BODY["height_cm"]
+    assert user_profile.occupation == APPLICATION_BODY["occupation"]
+    assert profile.introduction == APPLICATION_BODY["introduction"]
+    assert profile.avatar_media_id == AVATAR_MEDIA_ID
+    assert (
+        list(
+            ProviderProfileMedia.objects.filter(profile=profile)
+            .order_by("position")
+            .values_list("media_id", flat=True)
+        )
+        == LIFE_PHOTO_MEDIA_IDS
+    )
 
 
 def test_admin_rejects_with_reason_then_user_resubmits_with_version_check() -> None:

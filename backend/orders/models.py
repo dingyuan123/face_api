@@ -51,7 +51,24 @@ class Order(models.Model):
         "scheduling.ScheduleSlot",
         on_delete=models.PROTECT,
         related_name="orders",
-        db_comment="预约时段",
+        null=True,
+        blank=True,
+        db_comment="旧版预约时段引用；新版按时间区间预约时为空",
+    )
+    scheduled_start_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_comment="新版预约开始时间；与旧版 schedule_slot 二选一",
+    )
+    scheduled_end_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_comment="新版预约结束时间；由开始时间和时长计算",
+    )
+    duration_minutes = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        db_comment="新版预约时长，单位分钟",
     )
     service_snapshot = models.JSONField(default=dict, db_comment="下单时服务价格和资料快照")
     provider_snapshot = models.JSONField(default=dict, db_comment="下单时服务者资料快照")
@@ -187,6 +204,10 @@ class Order(models.Model):
         indexes: ClassVar[list[models.Index]] = [
             models.Index(fields=["user", "status", "created_at"]),
             models.Index(fields=["provider_user", "status", "created_at"]),
+            models.Index(
+                fields=["provider_user", "status", "scheduled_start_at", "scheduled_end_at"],
+                name="idx_order_provider_time_range",
+            ),
         ]
 
 

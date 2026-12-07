@@ -10,6 +10,24 @@ class ProviderApplicationInputSerializer(serializers.Serializer):
     """服务者入驻申请提交请求。"""
 
     introduction = serializers.CharField(help_text="服务者个人简介")
+    gender = serializers.ChoiceField(
+        choices=["MALE", "FEMALE"],
+        help_text="公开展示性别",
+    )
+    age = serializers.IntegerField(
+        min_value=18,
+        max_value=40,
+        help_text="申请年龄，范围 18 到 40",
+    )
+    height_cm = serializers.IntegerField(
+        min_value=100,
+        max_value=250,
+        help_text="申请身高，单位厘米，范围 100 到 250",
+    )
+    occupation = serializers.CharField(
+        max_length=50,
+        help_text="公开展示职业，最多 50 个字符",
+    )
     real_name = serializers.CharField(write_only=True, help_text="真实姓名；仅写入，不返回")
     id_card_number = serializers.CharField(
         write_only=True,
@@ -55,6 +73,10 @@ class ProviderApplicationResponseSerializer(serializers.Serializer):
     status = serializers.CharField(help_text="申请状态")
     status_text = serializers.CharField(help_text="申请状态中文含义")
     introduction = serializers.CharField(help_text="服务者个人简介")
+    gender = serializers.CharField(allow_null=True, help_text="公开展示性别")
+    age = serializers.IntegerField(allow_null=True, help_text="申请年龄")
+    height_cm = serializers.IntegerField(allow_null=True, help_text="申请身高，单位厘米")
+    occupation = serializers.CharField(help_text="公开展示职业")
     avatar_media_id = serializers.CharField(allow_null=True, help_text="头像媒体 ID")
     id_card_front_media_id = serializers.CharField(
         allow_null=True,

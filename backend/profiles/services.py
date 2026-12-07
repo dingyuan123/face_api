@@ -14,8 +14,10 @@ from backend.accounts.models import User
 from backend.common.errors import ERROR_MESSAGES, ErrorCode
 from backend.common.exceptions import ApiError
 from backend.media.services import (
+    PROVIDER_APPLICATION_AVATAR,
+    PROVIDER_PROFILE_AVATAR,
     USER_PROFILE_AVATAR,
-    get_available_media,
+    get_available_media_for_purposes,
     get_media_payloads,
     mark_media_referenced,
 )
@@ -50,6 +52,14 @@ def validate_profile_payload(user: User, payload: dict[str, Any]) -> dict[str, A
     """校验并规范化个人资料修改参数。"""
 
     normalized = dict(payload)
+    if not UserProfile.objects.filter(user=user).exists():
+        required_shared_fields = {"gender", "age", "height_cm", "occupation"}
+        missing_shared_fields = sorted(required_shared_fields - set(payload))
+        if missing_shared_fields:
+            raise _invalid(
+                "required_fields",
+                f"首次创建个人资料必须提供: {', '.join(missing_shared_fields)}",
+            )
     if "nickname" in normalized:
         if normalized["nickname"] is None:
             raise _invalid("nickname", "昵称不能为空")
@@ -77,6 +87,15 @@ def validate_profile_payload(user: User, payload: dict[str, Any]) -> dict[str, A
         age = normalized["age"]
         if not 18 <= age <= 40:
             raise _invalid("age", "年龄必须在 18 到 40 之间")
+    if "height_cm" in normalized and normalized["height_cm"] is not None:
+        height_cm = normalized["height_cm"]
+        if not 100 <= height_cm <= 250:
+            raise _invalid("height_cm", "身高必须在 100 到 250 厘米之间")
+    if "occupation" in normalized:
+        occupation = str(normalized["occupation"]).strip()
+        if len(occupation) > 50:
+            raise _invalid("occupation", "职业不能超过 50 个字符")
+        normalized["occupation"] = occupation
     if "signature" in normalized:
         signature = str(normalized["signature"]).strip()
         if len(signature) > settings.PROFILE_SIGNATURE_MAX_LENGTH:
@@ -96,9 +115,13 @@ def validate_profile_payload(user: User, payload: dict[str, Any]) -> dict[str, A
             )
         normalized["city_code"] = city_code
     if "avatar_media_id" in normalized and normalized["avatar_media_id"] is not None:
-        get_available_media(
+        get_available_media_for_purposes(
             user=user,
-            purpose=USER_PROFILE_AVATAR,
+            purposes={
+                USER_PROFILE_AVATAR,
+                PROVIDER_PROFILE_AVATAR,
+                PROVIDER_APPLICATION_AVATAR,
+            },
             media_ids=[str(normalized["avatar_media_id"])],
         )
     if "interest_tag_codes" in normalized:
@@ -190,6 +213,8 @@ def profile_payload(
         "avatar_media": avatar_media[0] if avatar_media else None,
         "gender": profile.gender if profile else None,
         "age": profile.age if profile else None,
+        "height_cm": profile.height_cm if profile else None,
+        "occupation": profile.occupation if profile else "",
         "city_code": profile.city_code if profile else settings.PROFILE_DEFAULT_CITY_CODE,
         "city_name": city.name if city else None,
         "signature": profile.signature if profile else "",
@@ -219,6 +244,48 @@ def profile_summary(user: User) -> dict[str, Any]:
         "order_status_counts": user_orders["status_counts"],
         "provider_order_status_counts": provider_orders["status_counts"],
     }
+
+
+def sync_user_display_fields(
+    *,
+    user: User,
+    nickname: str | None = None,
+    signature: str | None = None,
+    avatar_media_id: str | None = None,
+    gender: str | None = None,
+    age: int | None = None,
+    height_cm: int | None = None,
+    occupation: str | None = None,
+) -> UserProfile:
+    """将服务者编辑的共享展示字段同步回用户资料。"""
+
+    with transaction.atomic():
+        profile, _ = UserProfile.objects.select_for_update().get_or_create(
+            user=user,
+            defaults={"city_code": settings.PROFILE_DEFAULT_CITY_CODE},
+        )
+        changed_fields = {}
+        if nickname is not None and profile.nickname != nickname:
+            changed_fields["nickname"] = nickname
+        if signature is not None and profile.signature != signature:
+            changed_fields["signature"] = signature
+        if avatar_media_id is not None and profile.avatar_media_id != avatar_media_id:
+            changed_fields["avatar_media_id"] = avatar_media_id
+        if gender is not None and profile.gender != gender:
+            changed_fields["gender"] = gender
+        if age is not None and profile.age != age:
+            changed_fields["age"] = age
+        if height_cm is not None and profile.height_cm != height_cm:
+            changed_fields["height_cm"] = height_cm
+        if occupation is not None and profile.occupation != occupation:
+            changed_fields["occupation"] = occupation
+        if not changed_fields:
+            return profile
+        for field_name, value in changed_fields.items():
+            setattr(profile, field_name, value)
+        profile.version += 1
+        profile.save()
+        return profile
 
 
 def update_profile(
@@ -289,6 +356,17 @@ def update_profile(
 
             if payload.get("avatar_media_id"):
                 mark_media_referenced([str(payload["avatar_media_id"])])
+            if user.provider_enabled and any(
+                key in payload for key in {"nickname", "signature", "avatar_media_id"}
+            ):
+                from backend.providers.profile_services import sync_provider_display_fields
+
+                sync_provider_display_fields(
+                    user=user,
+                    nickname=payload.get("nickname"),
+                    signature=payload.get("signature"),
+                    avatar_media_id=payload.get("avatar_media_id"),
+                )
             return ProfileUpdateResult(profile=profile, changed=changed or tag_changed)
     except IntegrityError as exc:
         raise ApiError(

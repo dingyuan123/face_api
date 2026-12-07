@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models.functions import Lower
 from django.http import HttpRequest
@@ -18,6 +19,7 @@ from backend.media.services import (
     PROVIDER_APPLICATION_LIFE_PHOTO,
     PROVIDER_PROFILE_AVATAR,
     PROVIDER_PROFILE_PHOTO,
+    USER_PROFILE_AVATAR,
     get_available_media_for_purposes,
     get_media_payloads,
     mark_media_referenced,
@@ -78,8 +80,8 @@ def validate_provider_profile_payload(
     normalized = dict(payload)
     if "nickname" in normalized:
         nickname = str(normalized["nickname"]).strip()
-        if not 1 <= len(nickname) <= 20:
-            raise _invalid("nickname", "昵称长度必须在 1 到 20 之间")
+        if not 1 <= len(nickname) <= 30:
+            raise _invalid("nickname", "昵称长度必须在 1 到 30 之间")
         if (
             ProviderProfile.objects.annotate(lower_nickname=Lower("nickname"))
             .filter(lower_nickname=nickname.lower())
@@ -93,15 +95,45 @@ def validate_provider_profile_payload(
         if len(signature) > 100:
             raise _invalid("signature", "个性签名不能超过 100 个字符")
         normalized["signature"] = signature
+    if "gender" in normalized and normalized["gender"] not in {None, "MALE", "FEMALE"}:
+        raise _invalid("gender", "性别只能是 MALE 或 FEMALE")
+    if "age" in normalized and normalized["age"] is not None:
+        age = normalized["age"]
+        if not 18 <= age <= 40:
+            raise _invalid("age", "年龄必须在 18 到 40 之间")
+    if "height_cm" in normalized and normalized["height_cm"] is not None:
+        height_cm = normalized["height_cm"]
+        if not 100 <= height_cm <= 250:
+            raise _invalid("height_cm", "身高必须在 100 到 250 厘米之间")
+    if "occupation" in normalized:
+        occupation = str(normalized["occupation"]).strip()
+        if len(occupation) > 50:
+            raise _invalid("occupation", "职业不能超过 50 个字符")
+        normalized["occupation"] = occupation
+    if "accept_orders" in normalized and not isinstance(
+        normalized["accept_orders"],
+        bool,
+    ):
+        raise _invalid("accept_orders", "接单开关必须是布尔值")
     if "introduction" in normalized:
         introduction = str(normalized["introduction"]).strip()
-        if not 20 <= len(introduction) <= 200:
-            raise _invalid("introduction", "个人介绍必须为 20 到 200 个字符")
+        if (
+            not settings.PROVIDER_APPLICATION_INTRODUCTION_MIN_LENGTH
+            <= len(introduction)
+            <= (settings.PROVIDER_APPLICATION_INTRODUCTION_MAX_LENGTH)
+        ):
+            raise _invalid(
+                "introduction",
+                "个人介绍长度必须在 "
+                f"{settings.PROVIDER_APPLICATION_INTRODUCTION_MIN_LENGTH} 到 "
+                f"{settings.PROVIDER_APPLICATION_INTRODUCTION_MAX_LENGTH} 之间",
+            )
         normalized["introduction"] = introduction
     if normalized.get("avatar_media_id"):
         get_available_media_for_purposes(
             user=user,
             purposes={
+                USER_PROFILE_AVATAR,
                 PROVIDER_PROFILE_AVATAR,
                 PROVIDER_APPLICATION_AVATAR,
             },
@@ -112,8 +144,8 @@ def validate_provider_profile_payload(
         if not isinstance(photo_ids, list):
             raise _invalid("photo_media_ids", "照片墙必须是媒体 ID 列表")
         normalized_photos = [str(item).strip() for item in photo_ids]
-        if not 3 <= len(normalized_photos) <= 6:
-            raise _invalid("photo_media_ids", "照片墙必须为 3 到 6 张")
+        if not 3 <= len(normalized_photos) <= 9:
+            raise _invalid("photo_media_ids", "照片墙必须为 3 到 9 张")
         if len(set(normalized_photos)) != len(normalized_photos):
             raise _invalid("photo_media_ids", "照片墙媒体不能重复")
         get_available_media_for_purposes(
@@ -198,6 +230,98 @@ def provider_tag_payloads(profile: ProviderProfile | None) -> list[dict[str, Any
     ]
 
 
+def sync_provider_display_fields(
+    *,
+    user: User,
+    nickname: str | None = None,
+    signature: str | None = None,
+    avatar_media_id: str | None = None,
+) -> ProviderProfile | None:
+    """把共享展示字段同步到已存在的服务者资料。"""
+
+    profile = ProviderProfile.objects.filter(user=user).first()
+    if profile is None:
+        return None
+    changed_fields = {}
+    if nickname is not None and profile.nickname != nickname:
+        changed_fields["nickname"] = nickname
+    if signature is not None and profile.signature != signature:
+        changed_fields["signature"] = signature
+    if avatar_media_id is not None and profile.avatar_media_id != avatar_media_id:
+        changed_fields["avatar_media_id"] = avatar_media_id
+    if not changed_fields:
+        return profile
+    for field_name, value in changed_fields.items():
+        setattr(profile, field_name, value)
+    profile.version += 1
+    profile.save()
+    return profile
+
+
+def initialize_provider_profile_from_application(
+    application: ProviderApplication,
+) -> ProviderProfile:
+    """审核通过后从申请和共享用户资料初始化服务者资料。"""
+
+    from backend.profiles.models import UserProfile
+    from backend.profiles.services import sync_user_display_fields
+
+    user = application.user
+    user_profile = UserProfile.objects.filter(user=user).first()
+    nickname = (user_profile.nickname if user_profile else "") or (
+        f"服务者{str(user.public_id)[-8:].upper()}"
+    )
+    signature = user_profile.signature if user_profile else ""
+    avatar_media_id = application.avatar_media_id or (
+        user_profile.avatar_media_id if user_profile else None
+    )
+    gender = application.gender or (user_profile.gender if user_profile else None)
+    age = (
+        application.age
+        if application.age is not None
+        else (user_profile.age if user_profile else None)
+    )
+    height_cm = (
+        application.height_cm
+        if application.height_cm is not None
+        else (user_profile.height_cm if user_profile else None)
+    )
+    occupation = application.occupation or (user_profile.occupation if user_profile else "")
+    sync_user_display_fields(
+        user=user,
+        nickname=nickname,
+        signature=signature,
+        avatar_media_id=avatar_media_id,
+        gender=gender,
+        age=age,
+        height_cm=height_cm,
+        occupation=occupation,
+    )
+    profile, _ = ProviderProfile.objects.get_or_create(
+        user=user,
+        defaults={
+            "nickname": nickname,
+            "signature": signature,
+            "introduction": application.introduction,
+            "avatar_media_id": avatar_media_id,
+        },
+    )
+    if not profile.photo_links.exists():
+        ProviderProfileMedia.objects.bulk_create(
+            [
+                ProviderProfileMedia(
+                    profile=profile,
+                    media_id=media_id,
+                    position=position,
+                )
+                for position, media_id in enumerate(application.life_photo_media_ids)
+            ]
+        )
+        if application.life_photo_media_ids:
+            mark_media_referenced(application.life_photo_media_ids)
+    return profile
+
+
 def provider_profile_payload(
     user: User,
     request: HttpRequest | None = None,
@@ -205,6 +329,7 @@ def provider_profile_payload(
     """返回当前服务者资料安全摘要。"""
 
     require_provider_enabled(user)
+    user_profile = getattr(user, "profile", None)
     profile = (
         ProviderProfile.objects.filter(user=user)
         .prefetch_related("category_links", "tag_links", "photo_links")
@@ -225,6 +350,11 @@ def provider_profile_payload(
             "nickname": None,
             "signature": "",
             "introduction": "",
+            "gender": None,
+            "age": None,
+            "height_cm": None,
+            "occupation": "",
+            "accept_orders": True,
             "avatar_media": avatar_media[0] if avatar_media else None,
             "photo_media": [],
             "category_codes": [],
@@ -248,6 +378,11 @@ def provider_profile_payload(
         "nickname": profile.nickname,
         "signature": profile.signature,
         "introduction": profile.introduction,
+        "gender": user_profile.gender if user_profile else None,
+        "age": user_profile.age if user_profile else None,
+        "height_cm": user_profile.height_cm if user_profile else None,
+        "occupation": user_profile.occupation if user_profile else "",
+        "accept_orders": profile.accept_orders,
         "avatar_media": avatar_media[0] if avatar_media else None,
         "photo_media": get_media_payloads(photo_ids, request),
         "category_codes": _category_codes(profile),
@@ -281,11 +416,29 @@ def update_provider_profile(
             changed_fields = {
                 key: value
                 for key, value in payload.items()
-                if key not in {"category_codes", "tag_codes", "photo_media_ids"}
+                if key
+                not in {
+                    "category_codes",
+                    "tag_codes",
+                    "photo_media_ids",
+                    "gender",
+                    "age",
+                    "height_cm",
+                    "occupation",
+                }
                 and (profile is None or getattr(profile, key) != value)
             }
             relation_changed = any(
-                key in payload for key in {"category_codes", "tag_codes", "photo_media_ids"}
+                key in payload
+                for key in {
+                    "category_codes",
+                    "tag_codes",
+                    "photo_media_ids",
+                    "gender",
+                    "age",
+                    "height_cm",
+                    "occupation",
+                }
             )
             if profile is None:
                 required = {
@@ -343,6 +496,19 @@ def update_provider_profile(
                 mark_media_referenced(payload["photo_media_ids"])
             if payload.get("avatar_media_id"):
                 mark_media_referenced([payload["avatar_media_id"]])
+            if any(key in payload for key in {"nickname", "signature", "avatar_media_id"}):
+                from backend.profiles.services import sync_user_display_fields
+
+                sync_user_display_fields(
+                    user=user,
+                    nickname=payload.get("nickname"),
+                    signature=payload.get("signature"),
+                    avatar_media_id=payload.get("avatar_media_id"),
+                    gender=payload.get("gender"),
+                    age=payload.get("age"),
+                    height_cm=payload.get("height_cm"),
+                    occupation=payload.get("occupation"),
+                )
             return ProviderProfileUpdateResult(profile=profile, changed=changed)
     except IntegrityError as exc:
         raise _invalid("nickname", "服务者昵称已被使用") from exc

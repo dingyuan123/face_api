@@ -86,6 +86,17 @@ class UserProfile(models.Model):
         blank=True,
         db_comment="用户填写年龄，允许范围为 18 到 40 岁",
     )
+    height_cm = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        db_comment="用户身高，单位厘米，允许范围为 100 到 250",
+    )
+    occupation = models.CharField(
+        max_length=50,
+        blank=True,
+        default="",
+        db_comment="公开职业展示名称，最多 50 个字符",
+    )
     city_code = models.CharField(
         max_length=32,
         default=settings.PROFILE_DEFAULT_CITY_CODE,
@@ -129,6 +140,11 @@ class UserProfile(models.Model):
             models.CheckConstraint(
                 condition=models.Q(age__isnull=True) | models.Q(age__gte=18, age__lte=40),
                 name="check_user_profile_age_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(height_cm__isnull=True)
+                | models.Q(height_cm__gte=100, height_cm__lte=250),
+                name="check_user_profile_height_range",
             ),
             models.CheckConstraint(
                 condition=models.Q(gender__isnull=True) | models.Q(gender__in=["MALE", "FEMALE"]),

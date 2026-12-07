@@ -181,6 +181,8 @@ def home_card_payload(
             "nickname": profile.nickname,
             "age": user_profile.age if user_profile else None,
             "gender": user_profile.gender if user_profile else None,
+            "height_cm": user_profile.height_cm if user_profile else None,
+            "occupation": user_profile.occupation if user_profile else "",
             "city_code": user_profile.city_code if user_profile else None,
             "signature": profile.signature,
             "avatar_media": avatar_media[0] if avatar_media else None,

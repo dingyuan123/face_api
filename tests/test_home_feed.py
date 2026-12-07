@@ -44,6 +44,8 @@ def create_user(phone_hash: str, *, gender: str = "MALE") -> User:
         nickname=f"user-{phone_hash}",
         gender=gender,
         age=28,
+        height_cm=178,
+        occupation="摄影师",
         city_code="LZ",
     )
     return user
@@ -171,6 +173,8 @@ def test_home_feed_returns_provider_gender_and_recent_related_photos() -> None:
     card = data[0]
     assert card["provider"]["gender"] == "MALE"
     assert card["provider"]["age"] == 28
+    assert card["provider"]["height_cm"] == 178
+    assert card["provider"]["occupation"] == "摄影师"
     assert card["provider_public_id"] == str(user.public_id)
     assert 3 <= card["recent_photo_count"] <= 5
     assert len(card["recent_photo_media"]) == card["recent_photo_count"]
@@ -214,3 +218,43 @@ def test_admin_service_list_returns_provider_summary_and_status_counts() -> None
     assert data["summary"]["online"] == 1
     assert data["items"][0]["provider"]["user_public_id"] == str(user.public_id)
     assert data["items"][0]["price"]["amount_minor"] == 6800
+
+
+def test_home_feed_location_post_is_public_without_login() -> None:
+    client = APIClient()
+    user = create_user("home-feed-public-location-user")
+    create_provider_card_data(user)
+
+    response = client.post(
+        reverse("v1:home-feed"),
+        {
+            "city_code": "LZ",
+            "latitude": 28.87,
+            "longitude": 105.44,
+            "coordinate_system": "GCJ02",
+        },
+        format="json",
+    )
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert len(data) == 1
+    assert data[0]["provider_public_id"] == str(user.public_id)
+    assert data[0]["distance_km"] is None
+
+
+def test_home_feed_display_does_not_require_complete_user_profile() -> None:
+    client = APIClient()
+    user = create_user("home-feed-incomplete-user")
+    UserProfile.objects.filter(user=user).update(
+        age=None,
+        signature="",
+    )
+    create_provider_card_data(user)
+
+    response = client.get(
+        f"{reverse('v1:home-feed')}?city_code=LZ",
+    )
+
+    assert response.status_code == 200
+    assert response.json()["data"][0]["provider_public_id"] == str(user.public_id)

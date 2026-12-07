@@ -3,6 +3,8 @@
 from django.urls import path
 
 from backend.content.api.news_views import (
+    AdminNewsCategoryDetailView,
+    AdminNewsCategoryListCreateView,
     AdminNewsDetailView,
     AdminNewsListCreateView,
     AdminNewsPublishView,
@@ -23,6 +25,16 @@ urlpatterns = [
     path("news/<uuid:news_id>/", PublicNewsDetailView.as_view(), name="public-news-detail"),
     path("news/<uuid:news_id>/share/", NewsShareView.as_view(), name="news-share"),
     path("admin/news/", AdminNewsListCreateView.as_view(), name="admin-news"),
+    path(
+        "admin/news/categories/",
+        AdminNewsCategoryListCreateView.as_view(),
+        name="admin-news-categories",
+    ),
+    path(
+        "admin/news/categories/<str:category_code>/",
+        AdminNewsCategoryDetailView.as_view(),
+        name="admin-news-category-detail",
+    ),
     path("admin/news/sources/", AdminNewsSourceListCreateView.as_view(), name="admin-news-sources"),
     path(
         "admin/news/sources/<str:source_code>/",

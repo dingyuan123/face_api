@@ -78,6 +78,10 @@ def create_provider_profile(client: APIClient, user: User) -> dict:
             "nickname": "服务者",
             "signature": "耐心细致",
             "introduction": "擅长台球基础教学和轻松陪练，适合新手入门练习。",
+            "gender": "MALE",
+            "age": 28,
+            "height_cm": 178,
+            "occupation": "台球教练",
             "avatar_media_id": avatar,
             "photo_media_ids": photos,
             "category_codes": ["SPORT"],
@@ -439,3 +443,74 @@ def test_service_delete_is_limited_to_draft_or_rejected() -> None:
     assert deleted.status_code == 200
     assert deleted.json()["data"] == {"deleted": True}
     assert detail.status_code == 404
+
+
+def test_provider_profile_and_user_profile_share_display_fields() -> None:
+    client = APIClient()
+    user = create_user("provider-shared-display-user")
+    profile = create_provider_profile(client, user)
+
+    from backend.profiles.models import UserProfile
+
+    user_profile = UserProfile.objects.get(user=user)
+    provider_profile = user.provider_profile
+    assert user_profile.nickname == provider_profile.nickname == profile["nickname"]
+    assert user_profile.signature == provider_profile.signature == profile["signature"]
+    assert user_profile.avatar_media_id == provider_profile.avatar_media_id
+
+    updated = client.patch(
+        reverse("v1:provider-profile-me"),
+        {
+            "expected_version": profile["version"],
+            "nickname": "统一昵称",
+            "signature": "统一签名",
+        },
+        format="json",
+        **auth_headers(user),
+    )
+    user_profile.refresh_from_db()
+    provider_profile.refresh_from_db()
+
+    assert updated.status_code == 200
+    assert user_profile.nickname == provider_profile.nickname == "统一昵称"
+    assert user_profile.signature == provider_profile.signature == "统一签名"
+
+    user_profile_update = client.patch(
+        reverse("v1:users-me-profile"),
+        {
+            "expected_version": user_profile.version,
+            "nickname": "用户改名",
+            "signature": "用户签名",
+        },
+        format="json",
+        **auth_headers(user),
+    )
+    user_profile.refresh_from_db()
+    provider_profile.refresh_from_db()
+
+    assert user_profile_update.status_code == 200
+    assert user_profile.nickname == provider_profile.nickname == "用户改名"
+    assert user_profile.signature == provider_profile.signature == "用户签名"
+
+
+def test_provider_profile_photo_wall_accepts_up_to_nine_photos() -> None:
+    client = APIClient()
+    user = create_user("provider-photo-wall-nine")
+    profile = create_provider_profile(client, user)
+    photos = [
+        create_media(user, MediaAsset.Purpose.PROVIDER_PROFILE_PHOTO, f"nine-photo-{index}")
+        for index in range(9)
+    ]
+
+    response = client.patch(
+        reverse("v1:provider-profile-me"),
+        {
+            "expected_version": profile["version"],
+            "photo_media_ids": photos,
+        },
+        format="json",
+        **auth_headers(user),
+    )
+
+    assert response.status_code == 200
+    assert len(response.json()["data"]["photo_media"]) == 9

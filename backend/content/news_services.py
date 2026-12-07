@@ -87,7 +87,13 @@ def _normalize_idempotency_key(value: str | None) -> str | None:
 def _request_fingerprint(payload: dict[str, Any]) -> str:
     """计算创建请求一致性摘要，用于识别同幂等键的不同请求。"""
 
-    serialized = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    serialized = json.dumps(
+        payload,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+        default=str,
+    )
     return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
 
 
@@ -270,9 +276,13 @@ def _replace_mounts(
         snapshot = _mount_snapshot(mount_type, item, request)
         snapshot["position"] = position
         snapshots.append(snapshot)
-    media_ids = [snapshot["cover_media_id"] for snapshot in snapshots if snapshot["cover_media_id"]]
-    if media_ids:
-        _validate_media_ids(user, media_ids, "mounts")
+    explicit_media_ids = [
+        str(item.get("cover_media_id") or "").strip()
+        for item in mounts
+        if str(item.get("cover_media_id") or "").strip()
+    ]
+    if explicit_media_ids:
+        _validate_media_ids(user, explicit_media_ids, "mounts")
     NewsArticleMount.objects.filter(article=article).delete()
     NewsArticleMount.objects.bulk_create(
         [NewsArticleMount(article=article, **snapshot) for snapshot in snapshots]
@@ -440,6 +450,96 @@ def news_payload(
         "created_at": article.created_at,
         "updated_at": article.updated_at,
     }
+
+
+def admin_news_category_payload(category: NewsCategory) -> dict[str, Any]:
+    """返回管理端资讯类目配置。"""
+
+    return {
+        "code": category.code,
+        "name": category.name,
+        "sort_order": category.sort_order,
+        "is_active": category.is_active,
+        "updated_at": category.updated_at,
+    }
+
+
+def _validate_news_category_payload(
+    payload: dict[str, Any],
+    *,
+    existing: NewsCategory | None = None,
+) -> dict[str, Any]:
+    """校验管理端资讯类目新增和修改参数。"""
+
+    normalized: dict[str, Any] = {}
+    if existing is None or "code" in payload:
+        code = str(payload.get("code") or "").strip().upper()
+        if existing is not None and code != existing.code:
+            raise _invalid("code", "资讯类目代码创建后不能修改")
+        if not code or len(code) > 32 or not code.replace("_", "").isalnum() or not code.isupper():
+            raise _invalid("code", "资讯类目代码必须为 1 到 32 位大写字母、数字或下划线")
+        if (
+            NewsCategory.objects.filter(code=code)
+            .exclude(pk=existing.pk if existing else 0)
+            .exists()
+        ):
+            raise _invalid("code", "资讯类目代码已存在")
+        normalized["code"] = code
+    if "name" in payload:
+        name = str(payload.get("name") or "").strip()
+        if not 1 <= len(name) <= 50:
+            raise _invalid("name", "资讯类目名称必须为 1 到 50 个字符")
+        normalized["name"] = name
+    if "sort_order" in payload:
+        try:
+            sort_order = int(payload["sort_order"])
+        except (TypeError, ValueError) as exc:
+            raise _invalid("sort_order", "排序值必须是非负整数") from exc
+        if sort_order < 0:
+            raise _invalid("sort_order", "排序值必须是非负整数")
+        normalized["sort_order"] = sort_order
+    if "is_active" in payload:
+        if not isinstance(payload["is_active"], bool):
+            raise _invalid("is_active", "启用状态必须是布尔值")
+        normalized["is_active"] = payload["is_active"]
+    return normalized
+
+
+def list_admin_news_categories() -> list[dict[str, Any]]:
+    """返回管理端全部资讯类目，包括已停用类目。"""
+
+    return [
+        admin_news_category_payload(item)
+        for item in NewsCategory.objects.order_by("sort_order", "id")
+    ]
+
+
+def create_news_category(*, payload: dict[str, Any]) -> dict[str, Any]:
+    """管理员新增资讯类目。"""
+
+    normalized = _validate_news_category_payload(payload)
+    if "code" not in normalized or "name" not in normalized:
+        raise _invalid("required_fields", "创建资讯类目必须提供 code 和 name")
+    category = NewsCategory.objects.create(
+        code=normalized["code"],
+        name=normalized["name"],
+        sort_order=normalized.get("sort_order", 0),
+        is_active=normalized.get("is_active", True),
+    )
+    return admin_news_category_payload(category)
+
+
+def update_news_category(*, category_code: str, payload: dict[str, Any]) -> dict[str, Any]:
+    """管理员修改资讯类目名称、排序和启用状态。"""
+
+    category = NewsCategory.objects.filter(code=category_code.strip().upper()).first()
+    if category is None:
+        raise _not_found("category_code", "资讯类目不存在")
+    normalized = _validate_news_category_payload(payload, existing=category)
+    for field_name, value in normalized.items():
+        setattr(category, field_name, value)
+    category.save()
+    return admin_news_category_payload(category)
 
 
 def news_category_payloads() -> list[dict[str, Any]]:

@@ -3118,6 +3118,83 @@ paths:
               schema:
                 $ref: '#/components/schemas/NewsArticleResponse'
           description: ''
+  /api/v1/admin/news/categories/:
+    get:
+      operationId: listAdminNewsCategories
+      description: 管理员资讯类目列表和新增。
+      summary: 获取管理端资讯类目
+      tags:
+      - 管理端｜资讯管理
+      security:
+      - BearerTokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NewsCategoryAdminResponse'
+          description: ''
+    post:
+      operationId: createAdminNewsCategory
+      description: 管理员资讯类目列表和新增。
+      summary: 创建资讯类目
+      tags:
+      - 管理端｜资讯管理
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewsCategoryAdminInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NewsCategoryAdminInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NewsCategoryAdminInputRequest'
+      security:
+      - BearerTokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NewsCategoryAdminResponse'
+          description: ''
+  /api/v1/admin/news/categories/{category_code}/:
+    patch:
+      operationId: updateAdminNewsCategory
+      description: 管理员修改资讯类目。
+      summary: 更新资讯类目
+      parameters:
+      - in: path
+        name: category_code
+        schema:
+          type: string
+        required: true
+      tags:
+      - 管理端｜资讯管理
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedNewsCategoryAdminInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedNewsCategoryAdminInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedNewsCategoryAdminInputRequest'
+      security:
+      - BearerTokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NewsCategoryAdminResponse'
+          description: ''
   /api/v1/admin/news/sources/:
     get:
       operationId: listAdminNewsSources
@@ -4928,9 +5005,6 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/HomeFeedLocationRequestRequest'
-      security:
-      - BearerTokenAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -12917,6 +12991,13 @@ components:
           type: string
           nullable: true
           description: 服务者性别
+        height_cm:
+          type: integer
+          nullable: true
+          description: 服务者身高，单位厘米
+        occupation:
+          type: string
+          description: 服务者公开展示职业
         city_code:
           type: string
           nullable: true
@@ -12934,7 +13015,9 @@ components:
       - avatar_media
       - city_code
       - gender
+      - height_cm
       - nickname
+      - occupation
       - signature
     HomeService:
       type: object
@@ -15064,6 +15147,53 @@ components:
       - type
       - type_text
       - url
+    NewsCategoryAdminInputRequest:
+      type: object
+      description: 管理员新增或修改资讯类目请求。
+      properties:
+        code:
+          type: string
+          minLength: 1
+          description: 资讯类目稳定代码，创建时必填，创建后不可修改
+          maxLength: 32
+        name:
+          type: string
+          minLength: 1
+          description: 资讯类目展示名称
+          maxLength: 50
+        sort_order:
+          type: integer
+          minimum: 0
+          description: 资讯类目展示排序值，数值小的优先
+        is_active:
+          type: boolean
+          description: 是否允许资讯关联和公开展示
+    NewsCategoryAdminResponse:
+      type: object
+      description: 管理员资讯类目配置响应。
+      properties:
+        code:
+          type: string
+          description: 资讯类目稳定代码
+        name:
+          type: string
+          description: 资讯类目展示名称
+        sort_order:
+          type: integer
+          description: 资讯类目展示排序值
+        is_active:
+          type: boolean
+          description: 是否允许资讯关联和公开展示
+        updated_at:
+          type: string
+          format: date-time
+          description: 资讯类目最近更新时间
+      required:
+      - code
+      - is_active
+      - name
+      - sort_order
+      - updated_at
     NewsCategoryResponse:
       type: object
       description: 资讯类目配置响应。
@@ -15621,9 +15751,21 @@ components:
         slot_id:
           type: string
           format: uuid
-          description: 预约起始小时单元 UUID；后端按服务时长锁定连续单元
+          nullable: true
+          description: 兼容旧版预约起始小时单元 UUID；新版改用 start_at 和 duration_minutes
+        start_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 新版预约开始时间
+        duration_minutes:
+          type: integer
+          minimum: 60
+          nullable: true
+          description: 新版预约时长，单位分钟，必须是 60 分钟倍数
         note:
           type: string
+          default: ''
           description: 用户预约备注
         expected_service_version:
           type: integer
@@ -15632,7 +15774,8 @@ components:
         expected_slot_version:
           type: integer
           minimum: 1
-          description: 预约起始小时单元查询版本号
+          nullable: true
+          description: 兼容旧版预约起始小时单元查询版本号
         location_selection_token:
           type: string
           minLength: 1
@@ -15644,10 +15787,8 @@ components:
           description: 可选用户优惠券 UUID；金额和服务端优惠金额由后端重新计算
       required:
       - expected_service_version
-      - expected_slot_version
       - location_selection_token
       - service_id
-      - slot_id
     OrderCustomerParticipant:
       type: object
       description: 订单普通用户公开展示信息。
@@ -16052,7 +16193,18 @@ components:
         slot_id:
           type: string
           format: uuid
-          description: 预约起始小时单元 UUID；后端按服务时长检查连续单元
+          nullable: true
+          description: 兼容旧版预约起始小时单元 UUID；新版改用 start_at 和 duration_minutes
+        start_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 新版预约开始时间
+        duration_minutes:
+          type: integer
+          minimum: 60
+          nullable: true
+          description: 新版预约时长，单位分钟，必须是 60 分钟倍数
         location_selection_token:
           type: string
           description: 可选的地点选择凭证，用于报价确认地点摘要
@@ -16063,7 +16215,6 @@ components:
           description: 可选用户优惠券 UUID，用于试算服务端可享受的订单优惠
       required:
       - service_id
-      - slot_id
     OrderQuoteResponse:
       type: object
       description: 下单前金额试算响应。
@@ -16103,7 +16254,24 @@ components:
           description: 下单时作为 expected_service_version
         slot_version:
           type: integer
-          description: 下单时作为 expected_slot_version
+          nullable: true
+          description: 旧版下单时作为 expected_slot_version；新版时间区间预约为空
+        booking_mode:
+          type: string
+          description: 预约模式，TIME_RANGE 或 SLOT
+        start_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 新版预约开始时间
+        end_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 新版预约结束时间
+        duration_minutes:
+          type: integer
+          description: 预约时长，单位分钟
         breakdown:
           type: array
           items:
@@ -16124,11 +16292,14 @@ components:
           format: date-time
           description: 金额试算时间
       required:
+      - booking_mode
       - booking_unit_count
       - breakdown
       - currency
       - discount_amount_minor
       - discounts
+      - duration_minutes
+      - end_at
       - hourly_amount_minor
       - meeting_location
       - original_amount_minor
@@ -16140,6 +16311,7 @@ components:
       - quoted_at
       - service_version
       - slot_version
+      - start_at
     OrderRefundRequest:
       type: object
       description: 退款申请和审核结果响应。
@@ -17116,6 +17288,27 @@ components:
             type: string
             minLength: 1
           description: 动态标签代码列表
+    PatchedNewsCategoryAdminInputRequest:
+      type: object
+      description: 管理员新增或修改资讯类目请求。
+      properties:
+        code:
+          type: string
+          minLength: 1
+          description: 资讯类目稳定代码，创建时必填，创建后不可修改
+          maxLength: 32
+        name:
+          type: string
+          minLength: 1
+          description: 资讯类目展示名称
+          maxLength: 50
+        sort_order:
+          type: integer
+          minimum: 0
+          description: 资讯类目展示排序值，数值小的优先
+        is_active:
+          type: boolean
+          description: 是否允许资讯关联和公开展示
     PatchedNewsSourceInputRequest:
       type: object
       description: 管理员创建或编辑外部资讯来源。
@@ -17275,6 +17468,16 @@ components:
           minimum: 18
           nullable: true
           description: 用户填写年龄，范围 18 到 40
+        height_cm:
+          type: integer
+          maximum: 250
+          minimum: 100
+          nullable: true
+          description: 用户身高，单位厘米，范围 100 到 250
+        occupation:
+          type: string
+          description: 公开职业展示名称，最多 50 个字符
+          maxLength: 50
         city_code:
           type: string
           minLength: 1
@@ -17297,6 +17500,32 @@ components:
           type: string
           minLength: 1
           description: 服务者个人简介
+        gender:
+          enum:
+          - MALE
+          - FEMALE
+          type: string
+          x-spec-enum-id: 0d10cf9cef7dca9c
+          description: |-
+            公开展示性别
+
+            * `MALE` - MALE
+            * `FEMALE` - FEMALE
+        age:
+          type: integer
+          maximum: 40
+          minimum: 18
+          description: 申请年龄，范围 18 到 40
+        height_cm:
+          type: integer
+          maximum: 250
+          minimum: 100
+          description: 申请身高，单位厘米，范围 100 到 250
+        occupation:
+          type: string
+          minLength: 1
+          description: 公开展示职业，最多 50 个字符
+          maxLength: 50
         real_name:
           type: string
           writeOnly: true
@@ -17348,25 +17577,57 @@ components:
         nickname:
           type: string
           minLength: 1
-          description: 服务者昵称，1 到 20 个字符，服务者之间忽略大小写唯一
+          description: 统一公开展示昵称，1 到 30 个字符，全平台忽略大小写唯一
         signature:
           type: string
-          description: 服务者个性签名，最多 100 个字符
+          description: 统一公开展示个性签名，最多 100 个字符
           maxLength: 100
         introduction:
           type: string
           minLength: 1
-          description: 服务者个人介绍，20 到 200 个字符
+          description: 服务者个人介绍，长度由服务端配置，与服务者申请个人简介一致
+        gender:
+          enum:
+          - MALE
+          - FEMALE
+          - null
+          type: string
+          x-spec-enum-id: 0d10cf9cef7dca9c
+          nullable: true
+          description: |-
+            共享公开展示性别
+
+            * `MALE` - MALE
+            * `FEMALE` - FEMALE
+        age:
+          type: integer
+          maximum: 40
+          minimum: 18
+          nullable: true
+          description: 共享年龄，范围 18 到 40
+        height_cm:
+          type: integer
+          maximum: 250
+          minimum: 100
+          nullable: true
+          description: 共享身高，单位厘米，范围 100 到 250
+        occupation:
+          type: string
+          description: 共享公开展示职业，最多 50 个字符
+          maxLength: 50
+        accept_orders:
+          type: boolean
+          description: 是否接受新预约；关闭后不影响已有订单
         avatar_media_id:
           type: string
           minLength: 1
-          description: 本人上传的服务者资料头像或申请阶段头像媒体 ID
+          description: 共享公开展示头像，可复用用户头像或申请阶段头像媒体 ID
         photo_media_ids:
           type: array
           items:
             type: string
             minLength: 1
-          description: 服务者照片墙媒体 ID，可复用申请阶段生活照，必须为 3 到 6 张
+          description: 服务者照片墙媒体 ID，可复用申请阶段生活照，必须为 3 到 9 张
         category_codes:
           type: array
           items:
@@ -18064,6 +18325,13 @@ components:
           type: integer
           nullable: true
           description: 用户填写年龄，范围 18 到 40
+        height_cm:
+          type: integer
+          nullable: true
+          description: 用户身高，单位厘米，范围 100 到 250
+        occupation:
+          type: string
+          description: 公开职业展示名称，最多 50 个字符
         city_code:
           type: string
           description: 城市稳定代码
@@ -18097,8 +18365,10 @@ components:
       - city_code
       - city_name
       - gender
+      - height_cm
       - interest_tags
       - nickname
+      - occupation
       - profile_completeness
       - signature
       - trust_level
@@ -18152,6 +18422,13 @@ components:
           type: integer
           nullable: true
           description: 用户填写年龄；未填写时为空
+        height_cm:
+          type: integer
+          nullable: true
+          description: 用户身高；未填写时为空
+        occupation:
+          type: string
+          description: 公开职业展示名称，可为空字符串
         city:
           type: string
           description: 城市展示名称，无配置时回退为城市代码
@@ -18190,8 +18467,10 @@ components:
       - card_footer
       - city
       - cover
+      - height_cm
       - interest_tags
       - nickname
+      - occupation
       - profile_url
       - qr_image_expires_at
       - qr_image_url
@@ -18259,6 +18538,13 @@ components:
           type: integer
           nullable: true
           description: 用户填写年龄，范围 18 到 40
+        height_cm:
+          type: integer
+          nullable: true
+          description: 用户身高，单位厘米，范围 100 到 250
+        occupation:
+          type: string
+          description: 公开职业展示名称，最多 50 个字符
         city_code:
           type: string
           description: 城市稳定代码
@@ -18296,8 +18582,10 @@ components:
       - city_code
       - city_name
       - gender
+      - height_cm
       - interest_tags
       - nickname
+      - occupation
       - profile_completeness
       - signature
       - trust_level
@@ -18311,6 +18599,32 @@ components:
           type: string
           minLength: 1
           description: 服务者个人简介
+        gender:
+          enum:
+          - MALE
+          - FEMALE
+          type: string
+          x-spec-enum-id: 0d10cf9cef7dca9c
+          description: |-
+            公开展示性别
+
+            * `MALE` - MALE
+            * `FEMALE` - FEMALE
+        age:
+          type: integer
+          maximum: 40
+          minimum: 18
+          description: 申请年龄，范围 18 到 40
+        height_cm:
+          type: integer
+          maximum: 250
+          minimum: 100
+          description: 申请身高，单位厘米，范围 100 到 250
+        occupation:
+          type: string
+          minLength: 1
+          description: 公开展示职业，最多 50 个字符
+          maxLength: 50
         real_name:
           type: string
           writeOnly: true
@@ -18348,14 +18662,18 @@ components:
             minLength: 1
           description: 本人上传的生活照媒体 ID 列表，数量受服务端配置限制
       required:
+      - age
       - avatar_media_id
       - emergency_contact_name
       - emergency_contact_phone
+      - gender
+      - height_cm
       - id_card_back_media_id
       - id_card_front_media_id
       - id_card_number
       - introduction
       - life_photo_media_ids
+      - occupation
       - real_name
     ProviderApplicationResponse:
       type: object
@@ -18374,6 +18692,21 @@ components:
         introduction:
           type: string
           description: 服务者个人简介
+        gender:
+          type: string
+          nullable: true
+          description: 公开展示性别
+        age:
+          type: integer
+          nullable: true
+          description: 申请年龄
+        height_cm:
+          type: integer
+          nullable: true
+          description: 申请身高，单位厘米
+        occupation:
+          type: string
+          description: 公开展示职业
         avatar_media_id:
           type: string
           nullable: true
@@ -18453,6 +18786,7 @@ components:
             $ref: '#/components/schemas/MediaAssetSummary'
           description: 生活照媒体安全摘要列表
       required:
+      - age
       - application_no
       - avatar_media
       - avatar_media_id
@@ -18460,6 +18794,8 @@ components:
       - emergency_contact_phone_masked
       - face_status
       - face_status_text
+      - gender
+      - height_cm
       - id_card_back_media
       - id_card_back_media_id
       - id_card_front_media
@@ -18467,6 +18803,7 @@ components:
       - introduction
       - life_photo_media
       - life_photo_media_ids
+      - occupation
       - real_name_status
       - real_name_status_text
       - reject_reason
@@ -18783,6 +19120,24 @@ components:
         introduction:
           type: string
           description: 服务者个人介绍
+        gender:
+          type: string
+          nullable: true
+          description: 共享公开展示性别
+        age:
+          type: integer
+          nullable: true
+          description: 共享年龄
+        height_cm:
+          type: integer
+          nullable: true
+          description: 共享身高，单位厘米
+        occupation:
+          type: string
+          description: 共享公开展示职业
+        accept_orders:
+          type: boolean
+          description: 是否接受新预约
         avatar_media:
           allOf:
           - $ref: '#/components/schemas/MediaAssetSummary'
@@ -18819,11 +19174,16 @@ components:
           nullable: true
           description: 资料最近更新时间
       required:
+      - accept_orders
+      - age
       - avatar_media
       - categories
       - category_codes
+      - gender
+      - height_cm
       - introduction
       - nickname
+      - occupation
       - photo_media
       - signature
       - tag_codes
@@ -18847,6 +19207,24 @@ components:
         introduction:
           type: string
           description: 服务者个人介绍
+        gender:
+          type: string
+          nullable: true
+          description: 共享公开展示性别
+        age:
+          type: integer
+          nullable: true
+          description: 共享年龄
+        height_cm:
+          type: integer
+          nullable: true
+          description: 共享身高，单位厘米
+        occupation:
+          type: string
+          description: 共享公开展示职业
+        accept_orders:
+          type: boolean
+          description: 是否接受新预约
         avatar_media:
           allOf:
           - $ref: '#/components/schemas/MediaAssetSummary'
@@ -18886,12 +19264,17 @@ components:
           type: boolean
           description: 本次请求是否产生实际资料变化
       required:
+      - accept_orders
+      - age
       - avatar_media
       - categories
       - category_codes
       - changed
+      - gender
+      - height_cm
       - introduction
       - nickname
+      - occupation
       - photo_media
       - signature
       - tag_codes
@@ -18979,6 +19362,13 @@ components:
           type: integer
           nullable: true
           description: 服务者年龄
+        height_cm:
+          type: integer
+          nullable: true
+          description: 服务者身高，单位厘米
+        occupation:
+          type: string
+          description: 服务者公开展示职业
         city_code:
           type: string
           nullable: true
@@ -18999,8 +19389,10 @@ components:
       - avatar_media
       - city_code
       - gender
+      - height_cm
       - introduction
       - nickname
+      - occupation
       - public_id
       - signature
     ProviderReviewListResponse:

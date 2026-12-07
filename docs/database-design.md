@@ -23,16 +23,16 @@
 
 - `users`：用户状态、`primary_role`、`default_workspace`、`provider_enabled/provider_status`、邀请字段、信用分。
 - `user_auths`：手机号/密码/微信/Apple 凭据；`auth_type + auth_identifier` 唯一。
-- `user_profiles`：昵称、头像、性别、用户填写年龄、城市代码、签名、安心用户预留等级、版本和资料时间。
+- `user_profiles`：昵称、头像、性别、年龄、身高、职业、城市代码、签名、安心用户预留等级、版本和资料时间。
 - `profile_interest_tags`：可配置兴趣标签代码、中文名称、分类、排序和启用状态。
 - `profile_city_options`：可配置城市代码、中文名称、排序和启用状态。
 - `user_profile_interests`：个人资料与兴趣标签的有序关联，同一资料同一标签唯一。
 - `user_roles`：角色授予/撤销历史。
 - `identity_verifications`：实名、人脸认证类型、状态、第三方请求号和结果码；一个用户每种认证类型唯一。
-- `provider_applications`：入驻申请、媒体 ID、个人简介、真实姓名/身份证密文、带密钥身份证 HMAC、Mock 状态、幂等键、版本和审核结果。
+- `provider_applications`：入驻申请、公开性别/年龄/身高/职业快照、媒体 ID、个人简介、真实姓名/身份证密文、带密钥身份证 HMAC、Mock 状态、幂等键、版本和审核结果。
 - `provider_application_events`：申请提交、重提、通过、拒绝的追加式状态事件、操作者、原因和 trace_id。
-- `provider_profiles`：服务者昵称、签名、个人介绍、头像、版本和服务者资料时间。
-- `provider_profile_categories`、`provider_profile_tags`、`provider_profile_media`：服务者类目、标签和照片墙有序关联。
+- `provider_profiles`：统一公开展示昵称、共享签名、个人介绍、头像、接单开关、预留可约/不可约时间配置、版本和服务者资料时间。
+- `provider_profile_categories`、`provider_profile_tags`、`provider_profile_media`：服务者类目、标签和照片墙有序关联；照片墙支持 3 到 9 张。
 - `service_categories`、`service_tags`、`provider_tags`：服务类目、服务标签和服务者标签配置。
 - `provider_services`：服务 UUID、类目、价格最小单位、时长、介绍、封面、地点类型、状态、审核结果、只读已售数量和版本。
 - `provider_service_media`、`provider_service_tags`：服务图集和服务标签有序关联。
@@ -49,7 +49,7 @@
 - `user_follows`、`user_favorites`、`moment_likes`：关注、收藏和点赞唯一关系。
 - `moment_comments`、`moment_comment_events`：动态评论和评论状态事件。
 - `schedule_slots`：服务者预约时段、可选服务绑定、当前状态、最近预约结果、锁定订单和版本。
-- `orders`、`order_schedule_slots`、`order_status_logs`：预约订单价格/资料/时段快照、连续小时单元关联和状态日志。
+- `orders`、`order_schedule_slots`、`order_status_logs`：预约订单价格/资料/时间区间快照、旧版连续小时单元关联和状态日志。
 - `reviews`、`review_tags`、`review_tag_links`、`review_replies`、`provider_rating_stats`：用户评价、标签、服务者回复和评分聚合。
 - `payout_methods`、`payout_method_events`：普通用户和服务者共用的银行卡、支付宝、微信收款方式；账号密文、脱敏展示、验证状态、默认状态和停用审计。
 - `earning_accounts`、`earning_entries`、`earning_transactions`：服务者收入和普通用户推广收益账户、收益业务记录和不可变资金流水。
@@ -257,3 +257,14 @@
 - `[DESIGN]` `membership_benefit_grants` 保存权益发放结果，包括会员券实例引用和未成功发放原因；`membership_status_logs` 保存购买、支付、生效、续费顺延和到期审计。
 - `[DESIGN]` `payments` 新增 `business_type/business_no`，兼容既有 `order_no`；成功支付按业务主体唯一，会员购买支付禁止退款。
 - `[DESIGN]` 金额字段继续使用 `BIGINT` 最小货币单位；所有新增表和字段必须有中文表备注、列备注、唯一约束和必要索引。
+
+## 2.11 轻量化时间区间预约
+
+- `[DESIGN]` 新订单使用 `scheduled_start_at/scheduled_end_at/duration_minutes`，不再创建小时级 `schedule_slots`。
+- `[DESIGN]` `schedule_slots`、`order_schedule_slots` 保留历史订单兼容；新版订单的 `schedule_slot` 为空。
+- `[DESIGN]` `provider_profiles.accept_orders` 控制新预约，`availability_mode/availability_overrides` 仅预留未来可约/不可约时间段。
+
+## 2.12 共享公开资料字段
+
+- `[DESIGN]` `user_profiles` 新增 `height_cm/occupation`，与 `gender/age` 作为用户和服务者共享公开资料。
+- `[DESIGN]` `provider_applications` 新增 `gender/age/height_cm/occupation` 快照；历史申请字段允许为空，不反向推断真实姓名。

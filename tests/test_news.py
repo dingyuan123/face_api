@@ -13,10 +13,12 @@ from backend.accounts.services import _token_raw, hash_token
 from backend.content.news_adapters import ExternalNewsItem, _plain_text
 from backend.content.news_models import (
     NewsArticle,
+    NewsCategory,
     NewsSource,
     NewsSyncRun,
 )
 from backend.content.tasks import execute_news_sync
+from tests.test_booking_flow import create_provider_fixture
 
 pytestmark = pytest.mark.django_db
 
@@ -301,3 +303,70 @@ def test_news_favorite_requires_published_target_and_sync_is_idempotent() -> Non
     assert second["skipped_count"] == 1
     assert NewsArticle.objects.filter(source_unique_key="TEST_RSS:external-1").count() == 1
     assert NewsArticle.objects.get(source_unique_key="TEST_RSS:external-1").status == "PENDING"
+
+
+def test_admin_news_accepts_service_mount_uuid_for_idempotency() -> None:
+    client = APIClient()
+    admin = create_user("news-service-mount-admin", staff=True)
+    _provider, service, _ = create_provider_fixture("news-service-mount-provider")
+    payload = create_news_payload()
+    payload["mounts"] = [
+        {
+            "mount_type": "SERVICE",
+            "target_public_id": str(service.public_id),
+        }
+    ]
+
+    response = client.post(
+        reverse("v1:admin-news"),
+        payload,
+        format="json",
+        **auth_headers(admin),
+        HTTP_IDEMPOTENCY_KEY="news-service-mount-001",
+    )
+
+    assert response.status_code == 201
+    assert response.json()["data"]["mounts"][0]["mount_type"] == "SERVICE"
+    assert response.json()["data"]["mounts"][0]["target_public_id"] == str(service.public_id)
+
+
+def test_admin_can_create_and_update_news_categories() -> None:
+    client = APIClient()
+    admin = create_user("news-category-admin", staff=True)
+
+    created = client.post(
+        reverse("v1:admin-news-categories"),
+        {
+            "code": "local_city",
+            "name": "本地城市",
+            "sort_order": 70,
+            "is_active": True,
+        },
+        format="json",
+        **auth_headers(admin),
+    )
+    updated = client.patch(
+        reverse("v1:admin-news-category-detail", args=["LOCAL_CITY"]),
+        {
+            "name": "泸州本地",
+            "sort_order": 75,
+            "is_active": False,
+        },
+        format="json",
+        **auth_headers(admin),
+    )
+    listed = client.get(
+        reverse("v1:admin-news-categories"),
+        **auth_headers(admin),
+    )
+
+    assert created.status_code == 201
+    assert created.json()["data"]["code"] == "LOCAL_CITY"
+    assert updated.status_code == 200
+    assert updated.json()["data"]["name"] == "泸州本地"
+    assert updated.json()["data"]["is_active"] is False
+    assert any(
+        item["code"] == "LOCAL_CITY" and item["is_active"] is False
+        for item in listed.json()["data"]
+    )
+    assert NewsCategory.objects.get(code="LOCAL_CITY").name == "泸州本地"

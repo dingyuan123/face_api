@@ -14,15 +14,34 @@ class OrderCreateRequestSerializer(serializers.Serializer):
     """预约订单创建请求。"""
 
     service_id = serializers.UUIDField(help_text="预约服务 UUID")
-    slot_id = serializers.UUIDField(help_text="预约起始小时单元 UUID；后端按服务时长锁定连续单元")
-    note = serializers.CharField(required=False, allow_blank=True, help_text="用户预约备注")
+    slot_id = serializers.UUIDField(
+        required=False,
+        allow_null=True,
+        help_text="兼容旧版预约起始小时单元 UUID；新版改用 start_at 和 duration_minutes",
+    )
+    start_at = serializers.DateTimeField(
+        required=False,
+        allow_null=True,
+        help_text="新版预约开始时间",
+    )
+    duration_minutes = serializers.IntegerField(
+        required=False,
+        allow_null=True,
+        min_value=60,
+        help_text="新版预约时长，单位分钟，必须是 60 分钟倍数",
+    )
+    note = serializers.CharField(
+        required=False, allow_blank=True, default="", help_text="用户预约备注"
+    )
     expected_service_version = serializers.IntegerField(
         min_value=1,
         help_text="下单前服务版本号",
     )
     expected_slot_version = serializers.IntegerField(
+        required=False,
+        allow_null=True,
         min_value=1,
-        help_text="预约起始小时单元查询版本号",
+        help_text="兼容旧版预约起始小时单元查询版本号",
     )
     location_selection_token = serializers.CharField(
         help_text="地点搜索接口返回的短期地点选择凭证；订单只接受已过滤公共场所",
@@ -38,7 +57,22 @@ class OrderQuoteRequestSerializer(serializers.Serializer):
     """下单前金额试算请求。"""
 
     service_id = serializers.UUIDField(help_text="预约服务 UUID")
-    slot_id = serializers.UUIDField(help_text="预约起始小时单元 UUID；后端按服务时长检查连续单元")
+    slot_id = serializers.UUIDField(
+        required=False,
+        allow_null=True,
+        help_text="兼容旧版预约起始小时单元 UUID；新版改用 start_at 和 duration_minutes",
+    )
+    start_at = serializers.DateTimeField(
+        required=False,
+        allow_null=True,
+        help_text="新版预约开始时间",
+    )
+    duration_minutes = serializers.IntegerField(
+        required=False,
+        allow_null=True,
+        min_value=60,
+        help_text="新版预约时长，单位分钟，必须是 60 分钟倍数",
+    )
     location_selection_token = serializers.CharField(
         required=False,
         allow_blank=True,
@@ -124,7 +158,14 @@ class OrderQuoteResponseSerializer(serializers.Serializer):
     payable_amount_minor = serializers.IntegerField(help_text="最终应付金额，单位为币种最小单位")
     payable_display = serializers.CharField(help_text="只读应付金额展示字符串")
     service_version = serializers.IntegerField(help_text="下单时作为 expected_service_version")
-    slot_version = serializers.IntegerField(help_text="下单时作为 expected_slot_version")
+    slot_version = serializers.IntegerField(
+        allow_null=True,
+        help_text="旧版下单时作为 expected_slot_version；新版时间区间预约为空",
+    )
+    booking_mode = serializers.CharField(help_text="预约模式，TIME_RANGE 或 SLOT")
+    start_at = serializers.DateTimeField(allow_null=True, help_text="新版预约开始时间")
+    end_at = serializers.DateTimeField(allow_null=True, help_text="新版预约结束时间")
+    duration_minutes = serializers.IntegerField(help_text="预约时长，单位分钟")
     breakdown = OrderQuoteLineSerializer(many=True, help_text="金额计算明细")
     discounts = OrderQuoteDiscountSerializer(many=True, help_text="优惠明细")
     meeting_location = OrderMeetingLocationSerializer(

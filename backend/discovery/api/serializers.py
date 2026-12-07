@@ -13,6 +13,11 @@ class HomeProviderSerializer(serializers.Serializer):
     nickname = serializers.CharField(help_text="服务者昵称")
     age = serializers.IntegerField(allow_null=True, help_text="服务者年龄")
     gender = serializers.CharField(allow_null=True, help_text="服务者性别")
+    height_cm = serializers.IntegerField(
+        allow_null=True,
+        help_text="服务者身高，单位厘米",
+    )
+    occupation = serializers.CharField(help_text="服务者公开展示职业")
     city_code = serializers.CharField(allow_null=True, help_text="城市代码")
     signature = serializers.CharField(help_text="服务者签名")
     avatar_media = MediaAssetSummarySerializer(

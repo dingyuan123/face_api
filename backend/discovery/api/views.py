@@ -122,6 +122,7 @@ class HomeFeedView(APIView):
         )
 
     @extend_schema(
+        auth=[],
         summary="按浏览者当前位置获取首页服务者卡片",
         operation_id="listHomeFeedWithLocation",
         request=HomeFeedLocationRequestSerializer,
@@ -146,12 +147,6 @@ class HomeFeedView(APIView):
             )
         viewer_coordinates = None
         if latitude is not None and longitude is not None:
-            if not request.user.is_authenticated:
-                raise ApiError(
-                    ErrorCode.AUTHENTICATION_REQUIRED,
-                    ERROR_MESSAGES[ErrorCode.AUTHENTICATION_REQUIRED],
-                    status_code=401,
-                )
             if payload.get("coordinate_system", "GCJ02") == "WGS84":
                 viewer_coordinates = wgs84_to_gcj02(latitude, longitude)
             else:

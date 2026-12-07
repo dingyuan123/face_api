@@ -66,7 +66,13 @@ class OrderQuoteView(APIView):
             quote_order(
                 user=request.user,
                 service_id=str(serializer.validated_data["service_id"]),
-                slot_id=str(serializer.validated_data["slot_id"]),
+                slot_id=(
+                    str(serializer.validated_data["slot_id"])
+                    if serializer.validated_data.get("slot_id")
+                    else None
+                ),
+                start_at=serializer.validated_data.get("start_at"),
+                duration_minutes=serializer.validated_data.get("duration_minutes"),
                 location_selection_token=serializer.validated_data.get("location_selection_token")
                 or None,
                 coupon_no=str(serializer.validated_data["coupon_no"])
@@ -341,10 +347,16 @@ class OrderListCreateView(APIView):
         result = create_order(
             user=request.user,
             service_id=str(serializer.validated_data["service_id"]),
-            slot_id=str(serializer.validated_data["slot_id"]),
+            slot_id=(
+                str(serializer.validated_data["slot_id"])
+                if serializer.validated_data.get("slot_id")
+                else None
+            ),
+            start_at=serializer.validated_data.get("start_at"),
+            duration_minutes=serializer.validated_data.get("duration_minutes"),
             note=serializer.validated_data.get("note", ""),
             expected_service_version=serializer.validated_data["expected_service_version"],
-            expected_slot_version=serializer.validated_data["expected_slot_version"],
+            expected_slot_version=serializer.validated_data.get("expected_slot_version"),
             location_selection_token=serializer.validated_data["location_selection_token"],
             coupon_no=str(serializer.validated_data["coupon_no"])
             if serializer.validated_data.get("coupon_no")

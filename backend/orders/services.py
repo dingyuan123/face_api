@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -103,16 +103,224 @@ def _platform_commission_amount(amount_minor: int) -> int:
     )
 
 
+def _normalize_range_start(start_at: datetime) -> datetime:
+    """统一预约开始时间为当前业务时区可比较的 aware 时间。"""
+
+    if timezone.is_naive(start_at):
+        return timezone.make_aware(start_at, timezone.get_current_timezone())
+    return start_at
+
+
+def _range_booking_context(
+    service: ProviderService,
+    *,
+    start_at: datetime,
+    duration_minutes: int | None,
+) -> tuple[datetime, datetime, int, int]:
+    """校验新版时间区间预约并计算结束时间、小时数和原价。"""
+
+    normalized_start = _normalize_range_start(start_at)
+    duration = int(duration_minutes or service.duration_minutes)
+    if duration <= 0 or duration % 60 != 0:
+        raise _invalid("duration_minutes", "预约时长必须是 60 分钟的倍数")
+    if (
+        settings.SCHEDULE_MAX_BOOKING_MINUTES > 0
+        and duration > settings.SCHEDULE_MAX_BOOKING_MINUTES
+    ):
+        raise _invalid("duration_minutes", "预约时长超过当前允许的最大预约时长")
+    if normalized_start <= timezone.now():
+        raise _invalid("start_at", "不能预约过去的时间")
+    booking_unit_count = duration // 60
+    original_amount_minor = service.price_amount_minor * booking_unit_count
+    end_at = normalized_start + timedelta(minutes=duration)
+    return normalized_start, end_at, booking_unit_count, original_amount_minor
+
+
+def _assert_provider_accepts_orders(service: ProviderService) -> None:
+    """校验服务者接单开关；关闭接单只阻止新预约。"""
+
+    provider_profile = getattr(service.provider_user, "provider_profile", None)
+    if provider_profile is not None and not provider_profile.accept_orders:
+        raise ApiError(
+            ErrorCode.PROVIDER_NOT_ACCEPTING_ORDERS,
+            ERROR_MESSAGES[ErrorCode.PROVIDER_NOT_ACCEPTING_ORDERS],
+            status_code=409,
+        )
+
+
+def _has_overlapping_booking(
+    service: ProviderService,
+    *,
+    start_at: datetime,
+    end_at: datetime,
+) -> bool:
+    """检查服务者在目标时间区间内是否已有有效订单。"""
+
+    active_statuses = [
+        Order.Status.PENDING_PAYMENT,
+        Order.Status.PENDING_ACCEPT,
+        Order.Status.PENDING_SERVICE,
+        Order.Status.IN_SERVICE,
+        Order.Status.PENDING_CONFIRM,
+    ]
+    return (
+        Order.objects.filter(
+            provider_user=service.provider_user,
+            status__in=active_statuses,
+        )
+        .filter(
+            Q(scheduled_start_at__lt=end_at, scheduled_end_at__gt=start_at)
+            | Q(
+                schedule_slot__start_at__lt=end_at,
+                schedule_slot__end_at__gt=start_at,
+            )
+            | Q(
+                order_schedule_slots__schedule_slot__start_at__lt=end_at,
+                order_schedule_slots__schedule_slot__end_at__gt=start_at,
+            )
+        )
+        .exists()
+    )
+
+
+def _quote_range_order(
+    *,
+    user: User,
+    service_id: str,
+    start_at: datetime,
+    duration_minutes: int | None,
+    location_selection_token: str | None,
+    coupon_no: str | None,
+) -> dict[str, Any]:
+    """新版按开始时间和时长试算预约金额。"""
+
+    service = (
+        ProviderService.objects.select_related(
+            "category",
+            "provider_user",
+            "provider_user__provider_profile",
+        )
+        .filter(
+            public_id=service_id,
+            deleted_at__isnull=True,
+            status=ProviderService.Status.ONLINE,
+        )
+        .first()
+    )
+    if service is None:
+        raise _invalid("service_id", "服务不存在、已下架或不可预约")
+    _assert_provider_accepts_orders(service)
+    normalized_start, end_at, booking_unit_count, original_amount_minor = _range_booking_context(
+        service,
+        start_at=start_at,
+        duration_minutes=duration_minutes,
+    )
+    if _has_overlapping_booking(
+        service,
+        start_at=normalized_start,
+        end_at=end_at,
+    ):
+        raise _invalid("start_at", "该时间段已有预约")
+    meeting_location = (
+        decode_location_selection_token(location_selection_token)
+        if location_selection_token
+        else None
+    )
+    discount_amount_minor = 0
+    discounts: list[dict[str, Any]] = []
+    if coupon_no:
+        from backend.coupons.services import (
+            CouponScopeContext,
+            preview_coupon_discount,
+        )
+
+        coupon_preview = preview_coupon_discount(
+            user=user,
+            coupon_no=coupon_no,
+            original_amount_minor=original_amount_minor,
+            currency=service.currency,
+            context=CouponScopeContext(
+                city_code=getattr(getattr(service.provider_user, "profile", None), "city_code", "")
+                or "",
+                category_code=service.category.code,
+                service_public_id=str(service.public_id),
+                provider_public_id=str(service.provider_user.public_id),
+            ),
+            for_update=False,
+        )
+        discount_amount_minor = coupon_preview["discount_amount_minor"]
+        discounts = [
+            {
+                "code": coupon_preview["code"],
+                "name": coupon_preview["name"],
+                "amount_minor": discount_amount_minor,
+            }
+        ]
+    payable_amount_minor = original_amount_minor - discount_amount_minor
+    return {
+        "pricing_unit": "HOUR",
+        "currency": service.currency,
+        "hourly_amount_minor": service.price_amount_minor,
+        "booking_unit_count": booking_unit_count,
+        "duration_minutes": booking_unit_count * 60,
+        "start_at": normalized_start,
+        "end_at": end_at,
+        "original_amount_minor": original_amount_minor,
+        "discount_amount_minor": discount_amount_minor,
+        "platform_fee_amount_minor": 0,
+        "platform_commission_amount_minor": _platform_commission_amount(payable_amount_minor),
+        "payable_amount_minor": payable_amount_minor,
+        "payable_display": format_price_amount(
+            payable_amount_minor,
+            service.currency,
+        ),
+        "service_version": service.version,
+        "slot_version": None,
+        "booking_mode": "TIME_RANGE",
+        "breakdown": [
+            {
+                "type": "SERVICE",
+                "name": service.title,
+                "quantity": booking_unit_count,
+                "unit_amount_minor": service.price_amount_minor,
+                "amount_minor": original_amount_minor,
+            }
+        ],
+        "discounts": discounts,
+        "meeting_location": _selection_location_payload(meeting_location)
+        if meeting_location
+        else None,
+        "quoted_at": timezone.now(),
+    }
+
+
 def quote_order(
     *,
     user: User,
     service_id: str,
-    slot_id: str,
+    slot_id: str | None = None,
+    start_at: datetime | None = None,
+    duration_minutes: int | None = None,
     location_selection_token: str | None = None,
     coupon_no: str | None = None,
 ) -> dict[str, Any]:
     """计算下单前金额并返回下单所需服务和时段版本。"""
 
+    if start_at is not None or duration_minutes is not None:
+        if slot_id is not None:
+            raise _invalid("slot_id", "新版时间区间预约不能同时提交 slot_id")
+        if start_at is None:
+            raise _invalid("start_at", "必须提供预约开始时间")
+        return _quote_range_order(
+            user=user,
+            service_id=service_id,
+            start_at=start_at,
+            duration_minutes=duration_minutes,
+            location_selection_token=location_selection_token,
+            coupon_no=coupon_no,
+        )
+    if slot_id is None:
+        raise _invalid("slot_id", "必须提供预约时段")
     service = (
         ProviderService.objects.select_related("category")
         .filter(
@@ -207,6 +415,10 @@ def quote_order(
         ),
         "service_version": service.version,
         "slot_version": anchor_slot.version,
+        "booking_mode": "SLOT",
+        "start_at": anchor_slot.start_at,
+        "end_at": anchor_slot.start_at + timedelta(hours=booking_unit_count),
+        "duration_minutes": service.duration_minutes,
         "breakdown": [
             {
                 "type": "SERVICE",
@@ -715,20 +927,276 @@ def order_payload(
     }
 
 
+def _create_range_order(
+    *,
+    user: User,
+    service_id: str,
+    start_at: datetime,
+    duration_minutes: int | None,
+    note: str,
+    expected_service_version: int,
+    location_selection_token: str | None,
+    coupon_no: str | None,
+    idempotency_key: str | None,
+) -> OrderResult:
+    """创建新版时间区间预约订单，不写小时级 schedule_slots。"""
+
+    normalized_key = _normalize_idempotency_key(idempotency_key, "order")
+    normalized_start = _normalize_range_start(start_at)
+    fingerprint = sensitive_fingerprint(
+        {
+            "user_id": user.id,
+            "service_id": service_id,
+            "start_at": normalized_start.isoformat(),
+            "duration_minutes": duration_minutes or 0,
+            "note": note.strip(),
+            "expected_service_version": expected_service_version,
+            "location_selection_token": location_selection_token or "",
+            "coupon_no": str(coupon_no or ""),
+            "booking_mode": "TIME_RANGE",
+        }
+    )
+    meeting_location = (
+        decode_location_selection_token(location_selection_token)
+        if location_selection_token
+        else {}
+    )
+    try:
+        with transaction.atomic():
+            existing = Order.objects.filter(
+                user=user,
+                idempotency_key=normalized_key,
+            ).first()
+            if existing:
+                if existing.request_fingerprint != fingerprint:
+                    raise ApiError(
+                        ErrorCode.ORDER_IDEMPOTENCY_CONFLICT,
+                        ERROR_MESSAGES[ErrorCode.ORDER_IDEMPOTENCY_CONFLICT],
+                        status_code=409,
+                    )
+                return OrderResult(existing, changed=False, reused=True)
+            service = (
+                ProviderService.objects.select_for_update(of=("self",))
+                .select_related("category", "provider_user")
+                .filter(
+                    public_id=service_id,
+                    deleted_at__isnull=True,
+                    status=ProviderService.Status.ONLINE,
+                )
+                .first()
+            )
+            if service is None:
+                raise _invalid("service_id", "服务不存在、已下架或不可预约")
+            if service.version != expected_service_version:
+                raise ApiError(
+                    ErrorCode.ORDER_VERSION_CONFLICT,
+                    ERROR_MESSAGES[ErrorCode.ORDER_VERSION_CONFLICT],
+                    status_code=409,
+                    details={"service_version": "服务已更新"},
+                )
+            User.objects.select_for_update().filter(pk=service.provider_user_id).first()
+            _assert_provider_accepts_orders(service)
+            start_at, end_at, booking_unit_count, original_amount_minor = _range_booking_context(
+                service,
+                start_at=normalized_start,
+                duration_minutes=duration_minutes,
+            )
+            if _has_overlapping_booking(service, start_at=start_at, end_at=end_at):
+                raise _invalid("start_at", "该时间段已有预约")
+            gallery_media_ids = list(
+                service.gallery_links.order_by("position", "id").values_list(
+                    "media_id",
+                    flat=True,
+                )
+            )
+            tag_codes = list(
+                service.tag_links.order_by("position", "id").values_list(
+                    "tag_id",
+                    flat=True,
+                )
+            )
+            discount_amount_minor = 0
+            coupon_preview = None
+            if coupon_no:
+                from backend.coupons.services import (
+                    CouponScopeContext,
+                    preview_coupon_discount,
+                )
+
+                coupon_preview = preview_coupon_discount(
+                    user=user,
+                    coupon_no=coupon_no,
+                    original_amount_minor=original_amount_minor,
+                    currency=service.currency,
+                    context=CouponScopeContext(
+                        city_code=getattr(
+                            getattr(service.provider_user, "profile", None),
+                            "city_code",
+                            "",
+                        )
+                        or "",
+                        category_code=service.category.code,
+                        service_public_id=str(service.public_id),
+                        provider_public_id=str(service.provider_user.public_id),
+                    ),
+                )
+                coupon_preview.pop("coupon_instance", None)
+                discount_amount_minor = coupon_preview["discount_amount_minor"]
+            payable_amount_minor = original_amount_minor - discount_amount_minor
+            order = Order.objects.create(
+                user=user,
+                provider_user=service.provider_user,
+                service=service,
+                schedule_slot=None,
+                scheduled_start_at=start_at,
+                scheduled_end_at=end_at,
+                duration_minutes=booking_unit_count * 60,
+                service_snapshot={
+                    "id": str(service.public_id),
+                    "service_id": str(service.public_id),
+                    "title": service.title,
+                    "category_code": service.category.code,
+                    "pricing_unit": "HOUR",
+                    "currency": service.currency,
+                    "hourly_amount_minor": service.price_amount_minor,
+                    "booking_unit_count": booking_unit_count,
+                    "duration_minutes": booking_unit_count * 60,
+                    "introduction": service.introduction,
+                    "cover_media_id": service.cover_media_id,
+                    "gallery_media_ids": gallery_media_ids,
+                    "tag_codes": tag_codes,
+                    "location_type": service.location_type,
+                    "status": service.status,
+                    "version": service.version,
+                },
+                provider_snapshot={
+                    "user_public_id": str(service.provider_user.public_id),
+                    "provider_profile_version": getattr(
+                        service.provider_user.provider_profile,
+                        "version",
+                        0,
+                    ),
+                    "accept_orders": getattr(
+                        service.provider_user.provider_profile,
+                        "accept_orders",
+                        True,
+                    ),
+                },
+                slot_snapshot={
+                    "booking_mode": "TIME_RANGE",
+                    "start_at": start_at.isoformat(),
+                    "end_at": end_at.isoformat(),
+                    "duration_minutes": booking_unit_count * 60,
+                    "required_unit_count": booking_unit_count,
+                    "version": service.version,
+                },
+                original_price_amount_minor=original_amount_minor,
+                discount_amount_minor=discount_amount_minor,
+                platform_commission_amount_minor=_platform_commission_amount(payable_amount_minor),
+                payable_amount_minor=payable_amount_minor,
+                note=note.strip(),
+                meeting_location_poi_id=str(meeting_location.get("provider_poi_id", ""))[:255],
+                meeting_location_name=str(meeting_location.get("name", ""))[:200],
+                meeting_location_address=str(meeting_location.get("address", ""))[:500],
+                meeting_location_province=str(meeting_location.get("province", ""))[:100],
+                meeting_location_city=str(meeting_location.get("city", ""))[:100],
+                meeting_location_district=str(meeting_location.get("district", ""))[:100],
+                meeting_location_latitude=(
+                    Decimal(str(meeting_location["latitude"]))
+                    if meeting_location.get("latitude") is not None
+                    else None
+                ),
+                meeting_location_longitude=(
+                    Decimal(str(meeting_location["longitude"]))
+                    if meeting_location.get("longitude") is not None
+                    else None
+                ),
+                meeting_location_category_code=str(meeting_location.get("category_code", ""))[:100],
+                meeting_location_source="TENCENT_MAP" if meeting_location else "",
+                meeting_location_policy_version=str(meeting_location.get("policy_version", ""))[
+                    :64
+                ],
+                meeting_location_selected_at=(timezone.now() if meeting_location else None),
+                idempotency_key=normalized_key,
+                request_fingerprint=fingerprint,
+            )
+            if coupon_no:
+                from backend.coupons.services import (
+                    CouponScopeContext,
+                    reserve_coupon_for_order,
+                )
+
+                reserve_coupon_for_order(
+                    user=user,
+                    coupon_no=coupon_no,
+                    order_no=str(order.order_no),
+                    original_amount_minor=original_amount_minor,
+                    currency=service.currency,
+                    context=CouponScopeContext(
+                        city_code=getattr(
+                            getattr(service.provider_user, "profile", None),
+                            "city_code",
+                            "",
+                        )
+                        or "",
+                        category_code=service.category.code,
+                        service_public_id=str(service.public_id),
+                        provider_public_id=str(service.provider_user.public_id),
+                    ),
+                    idempotency_key=f"coupon-reserve:{normalized_key}",
+                )
+            _record_event(
+                order=order,
+                event_type=OrderStatusLog.EventType.CREATED,
+                from_status="",
+                actor_user_id=user.id,
+            )
+            return OrderResult(order, changed=True)
+    except IntegrityError as exc:
+        existing = Order.objects.filter(user=user, idempotency_key=normalized_key).first()
+        if existing and existing.request_fingerprint == fingerprint:
+            return OrderResult(existing, changed=False, reused=True)
+        raise ApiError(
+            ErrorCode.ORDER_IDEMPOTENCY_CONFLICT,
+            ERROR_MESSAGES[ErrorCode.ORDER_IDEMPOTENCY_CONFLICT],
+            status_code=409,
+        ) from exc
+
+
 def create_order(
     *,
     user: User,
     service_id: str,
-    slot_id: str,
+    slot_id: str | None = None,
+    start_at: datetime | None = None,
+    duration_minutes: int | None = None,
     note: str,
     expected_service_version: int,
-    expected_slot_version: int,
+    expected_slot_version: int | None = None,
     location_selection_token: str | None = None,
     coupon_no: str | None = None,
     idempotency_key: str | None = None,
 ) -> OrderResult:
     """创建待支付订单并锁定预约时段和可选优惠券。"""
 
+    if start_at is not None or duration_minutes is not None:
+        if slot_id is not None:
+            raise _invalid("slot_id", "新版时间区间预约不能同时提交 slot_id")
+        if start_at is None:
+            raise _invalid("start_at", "必须提供预约开始时间")
+        return _create_range_order(
+            user=user,
+            service_id=service_id,
+            start_at=start_at,
+            duration_minutes=duration_minutes,
+            note=note,
+            expected_service_version=expected_service_version,
+            location_selection_token=location_selection_token,
+            coupon_no=coupon_no,
+            idempotency_key=idempotency_key,
+        )
+    if slot_id is None or expected_slot_version is None:
+        raise _invalid("slot_id", "必须提供预约时段和时段版本")
     normalized_key = _normalize_idempotency_key(idempotency_key, "order")
     fingerprint = sensitive_fingerprint(
         {
@@ -1127,7 +1595,7 @@ def confirm_order_payment(*, payment: Payment) -> Order:
     """支付渠道确认成功后幂等推进订单并锁定预约时段。"""
     with transaction.atomic():
         order = (
-            Order.objects.select_for_update()
+            Order.objects.select_for_update(of=("self",))
             .select_related("schedule_slot", "service")
             .filter(order_no=payment.order_no, user=payment.user)
             .first()
@@ -1248,7 +1716,7 @@ def cancel_order(
 
     with transaction.atomic():
         order = (
-            Order.objects.select_for_update()
+            Order.objects.select_for_update(of=("self",))
             .select_related("schedule_slot")
             .filter(order_no=order_no, user=user)
             .first()
@@ -1326,7 +1794,7 @@ def transition_order(
         raise _invalid("action", "订单操作不存在")
     with transaction.atomic():
         order = (
-            Order.objects.select_for_update()
+            Order.objects.select_for_update(of=("self",))
             .select_related("schedule_slot")
             .filter(order_no=order_no)
             .first()
@@ -1414,7 +1882,7 @@ def reject_order(
         raise _invalid("reason", "拒绝原因至少需要 2 个字符")
     with transaction.atomic():
         order = (
-            Order.objects.select_for_update()
+            Order.objects.select_for_update(of=("self",))
             .select_related("schedule_slot")
             .filter(order_no=order_no, provider_user=provider_user)
             .first()
@@ -1541,8 +2009,10 @@ def _refund_request_eligibility(order: Order) -> tuple[Payment, None] | tuple[No
     )
     if payment is None:
         return None, "订单尚未支付或没有成功支付记录"
-    scheduled_start_at = order.schedule_slot.start_at
-    if scheduled_start_at <= timezone.now():
+    scheduled_start_at = order.scheduled_start_at or (
+        order.schedule_slot.start_at if order.schedule_slot else None
+    )
+    if scheduled_start_at is None or scheduled_start_at <= timezone.now():
         return None, "服务已经开始或超过预约时间，不能申请退款"
     if order.status == Order.Status.PENDING_ACCEPT:
         return payment, None
@@ -1610,7 +2080,7 @@ def create_order_refund_request(
                     )
                 return existing, False
             order = (
-                Order.objects.select_for_update()
+                Order.objects.select_for_update(of=("self",))
                 .select_related("schedule_slot")
                 .filter(order_no=order_no, user=user)
                 .first()
@@ -1735,7 +2205,7 @@ def approve_order_refund_request(
     normalized_note = _validate_review_note(review_note)
     with transaction.atomic():
         refund_request = (
-            OrderRefundRequest.objects.select_for_update()
+            OrderRefundRequest.objects.select_for_update(of=("self", "order"))
             .select_related("order", "order__schedule_slot", "payment")
             .filter(request_no=request_no)
             .first()
@@ -1817,7 +2287,7 @@ def apply_order_refund_result(*, refund: Refund) -> None:
         return
     with transaction.atomic():
         refund_request = (
-            OrderRefundRequest.objects.select_for_update()
+            OrderRefundRequest.objects.select_for_update(of=("self", "order"))
             .select_related("order", "order__schedule_slot")
             .filter(payment_refund=refund)
             .first()
@@ -1901,7 +2371,7 @@ def reject_order_refund_request(
     normalized_note = _validate_review_note(review_note)
     with transaction.atomic():
         refund_request = (
-            OrderRefundRequest.objects.select_for_update()
+            OrderRefundRequest.objects.select_for_update(of=("self", "order"))
             .select_related("order")
             .filter(request_no=request_no)
             .first()
@@ -1952,7 +2422,7 @@ def cancel_order_refund_request(
 
     with transaction.atomic():
         refund_request = (
-            OrderRefundRequest.objects.select_for_update()
+            OrderRefundRequest.objects.select_for_update(of=("self", "order"))
             .select_related("order")
             .filter(request_no=request_no, requested_by=user)
             .first()
@@ -1991,7 +2461,7 @@ def retry_order_refund_request(
 
     with transaction.atomic():
         refund_request = (
-            OrderRefundRequest.objects.select_for_update()
+            OrderRefundRequest.objects.select_for_update(of=("self", "order"))
             .select_related("order")
             .filter(request_no=request_no)
             .first()

@@ -15,6 +15,8 @@ from backend.accounts.authentication import BearerTokenAuthentication
 from backend.content.api.news_serializers import (
     NewsArticleInputSerializer,
     NewsArticleResponseSerializer,
+    NewsCategoryAdminInputSerializer,
+    NewsCategoryAdminResponseSerializer,
     NewsCategoryResponseSerializer,
     NewsDeleteRequestSerializer,
     NewsListResponseSerializer,
@@ -29,6 +31,7 @@ from backend.content.api.news_serializers import (
 )
 from backend.content.news_services import (
     create_news_article,
+    create_news_category,
     create_news_source,
     create_news_sync_run,
     delete_news_article,
@@ -36,12 +39,14 @@ from backend.content.news_services import (
     get_news_article,
     get_news_sync_run,
     list_admin_news,
+    list_admin_news_categories,
     list_news_sources,
     list_public_news,
     news_category_payloads,
     news_share_payload,
     review_news_article,
     update_news_article,
+    update_news_category,
     update_news_source,
 )
 
@@ -71,6 +76,65 @@ class NewsCategoryListView(APIView):
     )
     def get(self, request: Request) -> Response:
         return Response(news_category_payloads())
+
+
+class AdminNewsCategoryListCreateView(APIView):
+    """管理员资讯类目列表和新增。"""
+
+    authentication_classes: ClassVar[list[type[BaseAuthentication]]] = [BearerTokenAuthentication]
+    permission_classes: ClassVar[list[type[BasePermission]]] = [IsAdminUser]
+
+    @extend_schema(
+        summary="获取管理端资讯类目",
+        operation_id="listAdminNewsCategories",
+        responses={200: NewsCategoryAdminResponseSerializer(many=True)},
+    )
+    def get(self, request: Request) -> Response:
+        return Response(list_admin_news_categories())
+
+    @extend_schema(
+        summary="创建资讯类目",
+        operation_id="createAdminNewsCategory",
+        request=NewsCategoryAdminInputSerializer,
+        responses={201: NewsCategoryAdminResponseSerializer},
+    )
+    def post(self, request: Request) -> Response:
+        serializer = NewsCategoryAdminInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return Response(
+            create_news_category(payload=serializer.validated_data),
+            status=201,
+        )
+
+
+class AdminNewsCategoryDetailView(APIView):
+    """管理员修改资讯类目。"""
+
+    authentication_classes: ClassVar[list[type[BaseAuthentication]]] = [BearerTokenAuthentication]
+    permission_classes: ClassVar[list[type[BasePermission]]] = [IsAdminUser]
+
+    @extend_schema(
+        summary="更新资讯类目",
+        operation_id="updateAdminNewsCategory",
+        request=NewsCategoryAdminInputSerializer,
+        responses={200: NewsCategoryAdminResponseSerializer},
+    )
+    def patch(
+        self,
+        request: Request,
+        category_code: str,
+    ) -> Response:
+        serializer = NewsCategoryAdminInputSerializer(
+            data=request.data,
+            partial=True,
+        )
+        serializer.is_valid(raise_exception=True)
+        return Response(
+            update_news_category(
+                category_code=category_code,
+                payload=serializer.validated_data,
+            )
+        )
 
 
 class PublicNewsListView(APIView):

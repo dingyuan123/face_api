@@ -77,6 +77,8 @@ def test_profile_update_supports_partial_fields_and_interest_tags() -> None:
             "nickname": "小王",
             "gender": "MALE",
             "age": 24,
+            "height_cm": 175,
+            "occupation": "设计师",
             "signature": "很高兴认识大家",
             "interest_tag_codes": ["TRAVEL", "PHOTOGRAPHY"],
         },
@@ -103,18 +105,41 @@ def test_profile_rejects_invalid_values_and_case_insensitive_duplicate_nickname(
     client = APIClient()
     first_user = create_user("profile-valid-user")
     second_user = create_user("profile-conflict-user")
-    profile_patch(client, first_user, {"nickname": "Alice"}, version=0)
+    profile_patch(
+        client,
+        first_user,
+        {
+            "nickname": "Alice",
+            "gender": "MALE",
+            "age": 24,
+            "height_cm": 175,
+            "occupation": "设计师",
+        },
+        version=0,
+    )
 
-    duplicate = profile_patch(client, second_user, {"nickname": "alice"}, version=0)
-    too_short = profile_patch(client, second_user, {"nickname": ""}, version=0)
-    bad_age = profile_patch(client, second_user, {"age": 17}, version=0)
-    bad_gender = profile_patch(client, second_user, {"gender": "SECRET"}, version=0)
-    long_signature = profile_patch(client, second_user, {"signature": "x" * 101}, version=0)
+    profile_patch(
+        client,
+        second_user,
+        {
+            "nickname": "Bob",
+            "gender": "FEMALE",
+            "age": 25,
+            "height_cm": 165,
+            "occupation": "教师",
+        },
+        version=0,
+    )
+    duplicate = profile_patch(client, second_user, {"nickname": "alice"}, version=1)
+    too_short = profile_patch(client, second_user, {"nickname": ""}, version=1)
+    bad_age = profile_patch(client, second_user, {"age": 17}, version=1)
+    bad_gender = profile_patch(client, second_user, {"gender": "SECRET"}, version=1)
+    long_signature = profile_patch(client, second_user, {"signature": "x" * 101}, version=1)
     six_tags = profile_patch(
         client,
         second_user,
         {"interest_tag_codes": [f"TAG_{index}" for index in range(6)]},
-        version=0,
+        version=1,
     )
 
     assert duplicate.status_code == 409
@@ -127,7 +152,18 @@ def test_profile_rejects_invalid_values_and_case_insensitive_duplicate_nickname(
 def test_profile_update_rejects_stale_version_and_unknown_or_inactive_tags() -> None:
     client = APIClient()
     user = create_user("profile-version-user")
-    profile_patch(client, user, {"nickname": "版本用户"}, version=0)
+    profile_patch(
+        client,
+        user,
+        {
+            "nickname": "版本用户",
+            "gender": "MALE",
+            "age": 30,
+            "height_cm": 180,
+            "occupation": "工程师",
+        },
+        version=0,
+    )
 
     stale = profile_patch(client, user, {"signature": "旧版本"}, version=0)
     unknown_tag = profile_patch(
@@ -171,8 +207,24 @@ def test_profile_avatar_must_be_owned_profile_avatar_media() -> None:
         request_fingerprint="b" * 64,
     )
 
-    denied = profile_patch(client, applicant, {"avatar_media_id": media_id}, version=0)
-    accepted = profile_patch(client, owner, {"avatar_media_id": media_id}, version=0)
+    shared_payload = {
+        "gender": "MALE",
+        "age": 28,
+        "height_cm": 178,
+        "occupation": "摄影师",
+    }
+    denied = profile_patch(
+        client,
+        applicant,
+        {"avatar_media_id": media_id, **shared_payload},
+        version=0,
+    )
+    accepted = profile_patch(
+        client,
+        owner,
+        {"avatar_media_id": media_id, **shared_payload},
+        version=0,
+    )
 
     assert denied.status_code == 400
     assert denied.json()["code"] == "MEDIA_NOT_FOUND"
