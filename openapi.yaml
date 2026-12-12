@@ -1820,6 +1820,103 @@ paths:
               schema:
                 $ref: '#/components/schemas/AdminConfigOptionResponse'
           description: ''
+  /admin/v1/settings/service-projects/:
+    get:
+      operationId: admin_v1_settings_service_projects_retrieve
+      description: 平台服务项目配置列表和创建接口。
+      summary: 查看服务项目配置
+      tags:
+      - 管理端｜系统设置
+      security:
+      - AdminBearerTokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminServiceScenarioListResponse'
+          description: ''
+    post:
+      operationId: admin_v1_settings_service_projects_create
+      description: 平台服务项目配置列表和创建接口。
+      summary: 创建服务项目配置
+      tags:
+      - 管理端｜系统设置
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminServiceScenarioRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AdminServiceScenarioRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AdminServiceScenarioRequestRequest'
+        required: true
+      security:
+      - AdminBearerTokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminServiceScenarioResponse'
+          description: ''
+  /admin/v1/settings/service-projects/{code}/:
+    patch:
+      operationId: admin_v1_settings_service_projects_partial_update
+      description: 平台服务项目配置修改接口。
+      summary: 修改服务项目配置
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      tags:
+      - 管理端｜系统设置
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAdminServiceScenarioRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedAdminServiceScenarioRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedAdminServiceScenarioRequestRequest'
+      security:
+      - AdminBearerTokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminServiceScenarioResponse'
+          description: ''
+    delete:
+      operationId: admin_v1_settings_service_projects_destroy
+      description: 平台服务项目配置修改接口。
+      summary: 停用服务项目配置
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      tags:
+      - 管理端｜系统设置
+      security:
+      - AdminBearerTokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminServiceScenarioResponse'
+          description: ''
   /admin/v1/support/faqs/:
     get:
       operationId: admin_v1_support_faqs_list
@@ -4484,6 +4581,100 @@ paths:
               schema:
                 $ref: '#/components/schemas/PublicCompanyProfileResponse'
           description: ''
+  /api/v1/contact-unlocks/:
+    post:
+      operationId: v1_contact_unlocks_create
+      description: 创建信息匹配金解锁。
+      summary: 创建信息匹配金解锁
+      tags:
+      - App端｜其他
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactUnlockCreateRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ContactUnlockCreateRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ContactUnlockCreateRequestRequest'
+        required: true
+      security:
+      - BearerTokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactUnlockResponse'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactUnlockResponse'
+          description: ''
+  /api/v1/contact-unlocks/{unlock_no}/:
+    get:
+      operationId: v1_contact_unlocks_retrieve
+      description: 查询匹配金解锁状态和联系方式。
+      summary: 查询信息匹配金解锁
+      parameters:
+      - in: path
+        name: unlock_no
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - App端｜其他
+      security:
+      - BearerTokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactUnlockResponse'
+          description: ''
+  /api/v1/contact-unlocks/config/:
+    get:
+      operationId: v1_contact_unlocks_config_retrieve
+      description: 公开返回匹配金页面配置。
+      summary: 获取信息匹配金配置
+      tags:
+      - App端｜其他
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactUnlockConfig'
+          description: ''
+  /api/v1/contact-unlocks/status/{provider_public_id}/:
+    get:
+      operationId: v1_contact_unlocks_status_retrieve
+      description: 查询当前用户是否已解锁指定服务者的长期沟通。
+      summary: 查询服务者沟通解锁状态
+      parameters:
+      - in: path
+        name: provider_public_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - App端｜其他
+      security:
+      - BearerTokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactUnlockStatus'
+          description: ''
   /api/v1/conversations/:
     get:
       operationId: v1_conversations_retrieve
@@ -5822,6 +6013,11 @@ paths:
         schema:
           type: string
         description: 订单状态筛选
+      - in: query
+        name: view
+        schema:
+          type: string
+        description: 订单视图：ACTIVE 仅活跃订单、HISTORY 历史订单、ALL 全部订单
       tags:
       - App端｜订单与售后
       security:
@@ -6738,6 +6934,22 @@ paths:
                 items:
                   $ref: '#/components/schemas/ServiceCategoryResponse'
           description: ''
+  /api/v1/provider-options/service-projects/:
+    get:
+      operationId: v1_provider_options_service_projects_list
+      description: 平台服务项目配置查询接口。
+      summary: 获取可选择的平台服务项目
+      tags:
+      - App端｜首页与搜索
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ServiceScenarioResponse'
+          description: ''
   /api/v1/provider-options/service-tags/:
     get:
       operationId: v1_provider_options_service_tags_list
@@ -7428,6 +7640,31 @@ paths:
               schema:
                 $ref: '#/components/schemas/ServiceResponse'
           description: ''
+  /api/v1/provider-services/{service_id}/selection/:
+    delete:
+      operationId: v1_provider_services_selection_destroy
+      description: 服务者取消平台服务项目选择接口。
+      summary: 取消平台服务项目选择
+      parameters:
+      - in: query
+        name: expected_version
+        schema:
+          type: integer
+        description: 当前服务版本号，支持查询参数或请求体
+        required: true
+      - in: path
+        name: service_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - App端｜服务者与服务
+      security:
+      - BearerTokenAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/provider-services/{service_id}/submit-review/:
     post:
       operationId: submitProviderServiceReview
@@ -7458,6 +7695,40 @@ paths:
       - BearerTokenAuth: []
       responses:
         '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceResponse'
+          description: ''
+  /api/v1/provider-services/selections/:
+    post:
+      operationId: v1_provider_services_selections_create
+      description: 服务者选择平台服务项目接口。
+      summary: 选择平台服务项目
+      tags:
+      - App端｜服务者与服务
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceProjectSelectRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ServiceProjectSelectRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ServiceProjectSelectRequestRequest'
+        required: true
+      security:
+      - BearerTokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceResponse'
+          description: ''
+        '201':
           content:
             application/json:
               schema:
@@ -9363,12 +9634,15 @@ components:
           type: integer
           minimum: 0
           default: 0
+          description: 服务场景展示排序值
         is_active:
           type: boolean
           default: true
+          description: 服务场景是否允许服务者选择
         expected_version:
           type: integer
           minimum: 1
+          description: 当前配置版本号；修改时必须提供
     AdminConfigOptionResponse:
       type: object
       description: 城市或服务类目配置。
@@ -10523,14 +10797,14 @@ components:
           description: 服务类目代码和中文展示信息
         pricing_unit:
           type: string
-          description: 计价单位，当前固定为 HOUR 按小时计价
+          description: 计价单位，SERVICE_UNIT 按服务标准时长折算
         price:
           allOf:
           - $ref: '#/components/schemas/Money'
-          description: 服务每小时价格
+          description: 服务标准时长价格
         price_display:
           type: string
-          description: 只读每小时价格展示字符串，不作为提交值
+          description: 只读服务标准时长价格展示字符串，不作为提交值
         duration_minutes:
           type: integer
           description: 服务时长，单位为分钟
@@ -10559,6 +10833,16 @@ components:
         location_type:
           type: string
           description: 服务地点类型
+        source_project_code:
+          type: string
+          nullable: true
+          description: 平台服务项目来源代码；存量自建服务为空
+        source_project_version:
+          type: integer
+          description: 选择平台项目时复制的项目版本号
+        source_type:
+          type: string
+          description: 服务来源类型
         status:
           type: string
           description: 服务状态
@@ -10594,8 +10878,174 @@ components:
       - provider
       - reject_reason
       - sold_count
+      - source_project_code
+      - source_project_version
+      - source_type
       - status
       - status_text
+      - tag_codes
+      - tags
+      - title
+      - updated_at
+      - version
+    AdminServiceScenarioListResponse:
+      type: object
+      description: 平台服务项目配置列表响应。
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminServiceScenarioResponse'
+          description: 服务项目配置列表
+      required:
+      - items
+    AdminServiceScenarioRequestRequest:
+      type: object
+      description: 创建或修改平台服务项目配置。
+      properties:
+        title:
+          type: string
+          minLength: 1
+          description: 服务名称，最多 30 个字符
+        category_code:
+          type: string
+          minLength: 1
+          description: 服务类目稳定代码
+        currency:
+          type: string
+          minLength: 1
+          default: CNY
+          description: 币种代码，当前仅支持 CNY
+        price_amount_minor:
+          type: integer
+          description: 服务基础价格，单位为分；例如 68.00 元填写 6800
+        duration_minutes:
+          type: integer
+          description: 服务时长，单位为分钟
+        introduction:
+          type: string
+          minLength: 1
+          description: 服务介绍，不能为空
+        cover_media_id:
+          type: string
+          minLength: 1
+          description: 服务封面媒体 ID，必须为本人服务封面媒体
+        gallery_media_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          description: 服务图集媒体 ID，1 到 6 张
+        tag_codes:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          description: 服务标签代码列表，最多 8 个
+        location_type:
+          type: string
+          minLength: 1
+          default: PUBLIC_PLACE
+          description: 服务地点类型，当前仅支持 PUBLIC_PLACE
+        code:
+          type: string
+          minLength: 1
+          description: 平台服务项目稳定代码；创建时必填
+          maxLength: 32
+        is_active:
+          type: boolean
+          default: true
+          description: 服务项目是否允许服务者选择
+        expected_version:
+          type: integer
+          minimum: 1
+          description: 当前配置版本号；修改时必须提供
+      required:
+      - category_code
+      - cover_media_id
+      - duration_minutes
+      - gallery_media_ids
+      - introduction
+      - price_amount_minor
+      - title
+    AdminServiceScenarioResponse:
+      type: object
+      description: 平台服务项目配置响应。
+      properties:
+        code:
+          type: string
+          description: 平台服务项目稳定代码
+        title:
+          type: string
+          description: 服务项目名称
+        category_code:
+          type: string
+          description: 服务项目类目代码
+        category:
+          allOf:
+          - $ref: '#/components/schemas/ServiceCategoryResponse'
+          description: 服务项目类目展示信息
+        pricing_unit:
+          type: string
+          description: 计价单位，SERVICE_UNIT 按服务标准时长折算
+        price:
+          allOf:
+          - $ref: '#/components/schemas/Money'
+          description: 服务项目标准时长价格
+        price_display:
+          type: string
+          description: 只读价格展示字符串
+        duration_minutes:
+          type: integer
+          description: 服务项目标准时长
+        introduction:
+          type: string
+          description: 服务项目介绍
+        cover_media:
+          allOf:
+          - $ref: '#/components/schemas/MediaAssetSummary'
+          description: 服务项目封面媒体
+        gallery_media:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaAssetSummary'
+          description: 服务项目图集媒体
+        tag_codes:
+          type: array
+          items:
+            type: string
+          description: 服务标签代码
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceTagResponse'
+          description: 服务标签展示信息
+        location_type:
+          type: string
+          description: 服务项目地点类型
+        is_active:
+          type: boolean
+          description: 是否允许服务者选择
+        version:
+          type: integer
+          description: 服务项目版本号
+        updated_at:
+          type: string
+          format: date-time
+          description: 服务项目最近更新时间
+      required:
+      - category
+      - category_code
+      - code
+      - cover_media
+      - duration_minutes
+      - gallery_media
+      - introduction
+      - is_active
+      - location_type
+      - price
+      - price_display
+      - pricing_unit
       - tag_codes
       - tags
       - title
@@ -12038,6 +12488,191 @@ components:
       - avatar_media
       - nickname
       - public_id
+    ContactUnlockConfig:
+      type: object
+      description: 匹配金页面配置。
+      properties:
+        enabled:
+          type: boolean
+          description: 是否启用信息匹配金
+        amount_minor:
+          type: integer
+          description: 平台信息匹配金，单位为分
+        currency:
+          type: string
+          description: 币种
+        title:
+          type: string
+          description: 匹配金页面标题
+        description:
+          type: string
+          description: 匹配金页面说明
+        note:
+          type: string
+          description: 不可退款备注
+        success_text:
+          type: string
+          description: 解锁成功提示
+      required:
+      - amount_minor
+      - currency
+      - description
+      - enabled
+      - note
+      - success_text
+      - title
+    ContactUnlockContact:
+      type: object
+      description: 支付成功后返回的服务者联系方式。
+      properties:
+        wechat_id:
+          type: string
+          description: 服务者微信号
+        wechat_qr_media:
+          allOf:
+          - $ref: '#/components/schemas/MediaAssetSummary'
+          nullable: true
+          description: 服务者微信二维码媒体摘要
+      required:
+      - wechat_id
+      - wechat_qr_media
+    ContactUnlockCreateRequestRequest:
+      type: object
+      description: 创建信息匹配金解锁请求。
+      properties:
+        provider_public_id:
+          type: string
+          format: uuid
+          description: 服务者公开 UUID
+        payment_method:
+          enum:
+          - BALANCE
+          - WECHAT_APP
+          - ALIPAY_APP
+          type: string
+          x-spec-enum-id: f081f3dc8a04686b
+          default: BALANCE
+          description: |-
+            匹配金支付方式
+
+            * `BALANCE` - BALANCE
+            * `WECHAT_APP` - WECHAT_APP
+            * `ALIPAY_APP` - ALIPAY_APP
+      required:
+      - provider_public_id
+    ContactUnlockResponse:
+      type: object
+      description: 信息匹配金解锁响应。
+      properties:
+        unlock_no:
+          type: string
+          format: uuid
+          description: 匹配金解锁业务 UUID
+        provider_public_id:
+          type: string
+          format: uuid
+          description: 服务者公开 UUID
+        status:
+          enum:
+          - PENDING
+          - UNLOCKED
+          - CANCELED
+          type: string
+          x-spec-enum-id: cd3de2f456cbe5c1
+          description: |-
+            匹配金解锁状态
+
+            * `PENDING` - PENDING
+            * `UNLOCKED` - UNLOCKED
+            * `CANCELED` - CANCELED
+        amount_minor:
+          type: integer
+          description: 匹配金金额，单位为分
+        currency:
+          type: string
+          description: 币种
+        platform_revenue_amount_minor:
+          type: integer
+          description: 平台归属收入，单位为分
+        payment:
+          allOf:
+          - $ref: '#/components/schemas/PaymentDetail'
+          nullable: true
+          description: 匹配金支付单
+        conversation_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: 长期联系会话 UUID
+        contact:
+          allOf:
+          - $ref: '#/components/schemas/ContactUnlockContact'
+          nullable: true
+          description: 解锁成功后返回的服务者联系方式
+        payment_action:
+          type: string
+          description: NATIVE_PAY 表示需要调起原生支付
+        reused:
+          type: boolean
+          description: 是否幂等重放
+        unlocked_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 解锁时间
+        created_at:
+          type: string
+          format: date-time
+          description: 创建时间
+        updated_at:
+          type: string
+          format: date-time
+          description: 更新时间
+      required:
+      - amount_minor
+      - contact
+      - conversation_id
+      - created_at
+      - currency
+      - payment
+      - platform_revenue_amount_minor
+      - provider_public_id
+      - status
+      - unlock_no
+      - unlocked_at
+      - updated_at
+    ContactUnlockStatus:
+      type: object
+      description: 当前用户对服务者的沟通解锁状态。
+      properties:
+        provider_public_id:
+          type: string
+          format: uuid
+          description: 服务者公开 UUID
+        unlocked:
+          type: boolean
+          description: 是否已解锁长期沟通
+        unlock_no:
+          type: string
+          format: uuid
+          nullable: true
+          description: 已解锁的匹配金业务 UUID；未解锁时为空
+        conversation_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: 可直接聊天的长期会话 UUID；未解锁时为空
+        unlocked_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 解锁时间；未解锁时为空
+      required:
+      - conversation_id
+      - provider_public_id
+      - unlock_no
+      - unlocked
+      - unlocked_at
     ContentReportCreateRequestRequest:
       type: object
       description: 用户提交内容举报。
@@ -12256,11 +12891,15 @@ components:
         conversation_id:
           type: string
           format: uuid
-          description: 订单会话 UUID
+          description: 会话 UUID
+        conversation_type:
+          type: string
+          description: 会话来源类型
         order:
           allOf:
           - $ref: '#/components/schemas/ChatOrderSummary'
-          description: 最新关联订单安全摘要，决定当前聊天窗口
+          nullable: true
+          description: 最新关联订单安全摘要；匹配金联系会话为空
         orders:
           type: array
           items:
@@ -12300,6 +12939,9 @@ components:
           - $ref: '#/components/schemas/MessageResponse'
           nullable: true
           description: 最近一条消息
+        last_message_preview:
+          type: string
+          description: 会话列表安全预览；位置消息显示 [位置]
         version:
           type: integer
           description: 会话版本号
@@ -12315,8 +12957,10 @@ components:
       - can_send
       - close_reason
       - conversation_id
+      - conversation_type
       - created_at
       - last_message
+      - last_message_preview
       - last_read_sequence
       - latest_sequence
       - order
@@ -13735,6 +14379,7 @@ components:
         purpose:
           enum:
           - USER_PROFILE_AVATAR
+          - CONTACT_QR
           - PROVIDER_PROFILE_AVATAR
           - PROVIDER_PROFILE_PHOTO
           - PROVIDER_APPLICATION_AVATAR
@@ -13749,11 +14394,12 @@ components:
           - CHAT_IMAGE
           - COMPANY_BUSINESS_LICENSE
           type: string
-          x-spec-enum-id: f2d9f7083a94cdce
+          x-spec-enum-id: 1eba2c08bafe59b0
           description: |-
             媒体用途，包括用户资料、服务者资料、服务、动态、资讯和公司营业执照媒体
 
             * `USER_PROFILE_AVATAR` - 用户个人资料头像
+            * `CONTACT_QR` - 联系方式二维码
             * `PROVIDER_PROFILE_AVATAR` - 服务者资料头像
             * `PROVIDER_PROFILE_PHOTO` - 服务者资料照片
             * `PROVIDER_APPLICATION_AVATAR` - 服务者申请头像
@@ -14188,7 +14834,7 @@ components:
       - sequence
     MessageCreateRequestRequest:
       type: object
-      description: 通过 HTTP 创建文本或图片聊天消息。
+      description: 通过 HTTP 创建文本、图片或位置聊天消息。
       properties:
         client_message_id:
           type: string
@@ -14199,13 +14845,20 @@ components:
           enum:
           - TEXT
           - IMAGE
+          - LOCATION
           type: string
-          x-spec-enum-id: 92cd88ccbcb1324a
+          x-spec-enum-id: 41fe79def216baa0
           description: |-
-            消息类型：TEXT 或 IMAGE
+            消息类型：TEXT、IMAGE 或 LOCATION
 
             * `TEXT` - TEXT
             * `IMAGE` - IMAGE
+            * `LOCATION` - LOCATION
+        location:
+          allOf:
+          - $ref: '#/components/schemas/MessageLocationInputRequest'
+          nullable: true
+          description: 位置消息快照；message_type=LOCATION 时必填
         content:
           type: string
           description: 文本消息内容；图片消息可填写说明
@@ -14265,9 +14918,125 @@ components:
       - latest_sequence
       - limit
       - next_cursor
+    MessageLocationInputRequest:
+      type: object
+      description: 一次性聊天位置消息快照。
+      properties:
+        latitude:
+          type: number
+          format: double
+          description: 位置纬度
+        longitude:
+          type: number
+          format: double
+          description: 位置经度
+        coordinate_system:
+          enum:
+          - GCJ02
+          - WGS84
+          type: string
+          x-spec-enum-id: 1e2167e4878e275f
+          default: GCJ02
+          description: |-
+            客户端坐标系；服务端统一转换并保存为 GCJ02
+
+            * `GCJ02` - GCJ02
+            * `WGS84` - WGS84
+        accuracy_m:
+          type: number
+          format: double
+          maximum: 10000
+          minimum: 0
+          nullable: true
+          description: 定位精度，单位为米
+        address:
+          type: string
+          description: 位置地址
+          maxLength: 255
+        province:
+          type: string
+          description: 省份名称
+          maxLength: 100
+        city:
+          type: string
+          description: 城市名称
+          maxLength: 100
+        district:
+          type: string
+          description: 区县名称
+          maxLength: 100
+        poi_id:
+          type: string
+          description: POI 标识
+          maxLength: 128
+        poi_name:
+          type: string
+          description: POI 名称
+          maxLength: 128
+        captured_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 客户端位置采集时间；省略时使用服务端当前时间
+      required:
+      - latitude
+      - longitude
+    MessageLocationResponse:
+      type: object
+      description: 聊天参与人可见的位置消息快照。
+      properties:
+        latitude:
+          type: number
+          format: double
+          description: 位置纬度，坐标系为 GCJ02
+        longitude:
+          type: number
+          format: double
+          description: 位置经度，坐标系为 GCJ02
+        coordinate_system:
+          type: string
+          description: 服务端规范化坐标系
+        accuracy_m:
+          type: number
+          format: double
+          nullable: true
+          description: 定位精度，单位为米
+        address:
+          type: string
+          description: 位置地址
+        province:
+          type: string
+          description: 省份名称
+        city:
+          type: string
+          description: 城市名称
+        district:
+          type: string
+          description: 区县名称
+        poi_id:
+          type: string
+          description: POI 标识
+        poi_name:
+          type: string
+          description: POI 名称
+        captured_at:
+          type: string
+          description: 位置采集时间
+      required:
+      - accuracy_m
+      - address
+      - captured_at
+      - city
+      - coordinate_system
+      - district
+      - latitude
+      - longitude
+      - poi_id
+      - poi_name
+      - province
     MessageResponse:
       type: object
-      description: 文本、图片或系统聊天消息。
+      description: 文本、图片、位置或系统聊天消息。
       properties:
         message_no:
           type: string
@@ -14276,7 +15045,7 @@ components:
         conversation_id:
           type: string
           format: uuid
-          description: 所属订单会话 UUID
+          description: 所属会话 UUID
         sequence:
           type: integer
           description: 会话内严格递增消息序号
@@ -14293,18 +15062,26 @@ components:
           description: 发送者订单角色中文含义
         message_type:
           type: string
-          description: 消息类型：TEXT、IMAGE 或 SYSTEM
+          description: 消息类型：TEXT、IMAGE、LOCATION 或 SYSTEM
         message_type_text:
           type: string
           description: 消息类型中文含义
         content:
           type: string
-          description: 文本内容或图片说明
+          description: 文本内容；位置消息为空
+        preview_text:
+          type: string
+          description: 会话列表安全预览，位置消息显示 [位置]
         media:
           allOf:
           - $ref: '#/components/schemas/MediaAssetSummary'
           nullable: true
           description: 图片消息媒体
+        location:
+          allOf:
+          - $ref: '#/components/schemas/MessageLocationResponse'
+          nullable: true
+          description: 位置消息快照；非位置消息为空
         client_message_id:
           type: string
           nullable: true
@@ -14321,10 +15098,12 @@ components:
       - content
       - conversation_id
       - created_at
+      - location
       - media
       - message_no
       - message_type
       - message_type_text
+      - preview_text
       - revoked_at
       - sender_public_id
       - sender_role
@@ -15760,9 +16539,9 @@ components:
           description: 新版预约开始时间
         duration_minutes:
           type: integer
-          minimum: 60
+          minimum: 1
           nullable: true
-          description: 新版预约时长，单位分钟，必须是 60 分钟倍数
+          description: 新版预约时长，单位分钟，按服务标准时长折算计价
         note:
           type: string
           default: ''
@@ -15978,7 +16757,7 @@ components:
           description: 币种
         original_amount_minor:
           type: integer
-          description: 按小时计算的优惠前服务原价，单位为分
+          description: 按服务标准时长折算的优惠前服务原价，单位为分
         discount_amount_minor:
           type: integer
           description: 折扣金额，单位为分
@@ -16168,8 +16947,9 @@ components:
           type: string
           description: 明细展示名称
         quantity:
-          type: integer
-          description: 计价数量
+          type: number
+          format: double
+          description: 按服务标准时长折算的计价数量
         unit_amount_minor:
           type: integer
           description: 单价，单位为币种最小单位
@@ -16202,9 +16982,9 @@ components:
           description: 新版预约开始时间
         duration_minutes:
           type: integer
-          minimum: 60
+          minimum: 1
           nullable: true
-          description: 新版预约时长，单位分钟，必须是 60 分钟倍数
+          description: 新版预约时长，单位分钟，按服务标准时长折算计价
         location_selection_token:
           type: string
           description: 可选的地点选择凭证，用于报价确认地点摘要
@@ -16221,16 +17001,20 @@ components:
       properties:
         pricing_unit:
           type: string
-          description: 计价单位，当前固定为 HOUR
+          description: 计价单位，SERVICE_UNIT 按服务标准时长折算
         currency:
           type: string
           description: 币种
+        unit_amount_minor:
+          type: integer
+          description: 服务标准时长价格，单位为币种最小单位
         hourly_amount_minor:
           type: integer
-          description: 服务每小时价格，单位为币种最小单位
+          description: 兼容旧客户端的服务标准时长价格别名
         booking_unit_count:
-          type: integer
-          description: 预约小时数量
+          type: number
+          format: double
+          description: 按服务标准时长折算的预约数量
         original_amount_minor:
           type: integer
           description: 优惠前服务原价，单位为币种最小单位
@@ -16312,6 +17096,7 @@ components:
       - service_version
       - slot_version
       - start_at
+      - unit_amount_minor
     OrderRefundRequest:
       type: object
       description: 退款申请和审核结果响应。
@@ -16596,11 +17381,11 @@ components:
           description: 服务类目代码和中文展示信息
         pricing_unit:
           type: string
-          description: 计价单位，当前固定为 HOUR
+          description: 计价单位，SERVICE_UNIT 按服务标准时长折算
         price:
           allOf:
           - $ref: '#/components/schemas/Money'
-          description: 服务每小时价格
+          description: 服务标准时长价格
         price_display:
           type: string
           description: 只读每小时价格展示字符串
@@ -16947,12 +17732,15 @@ components:
           type: integer
           minimum: 0
           default: 0
+          description: 服务场景展示排序值
         is_active:
           type: boolean
           default: true
+          description: 服务场景是否允许服务者选择
         expected_version:
           type: integer
           minimum: 1
+          description: 当前配置版本号；修改时必须提供
     PatchedAdminCouponTemplateUpdateRequestRequest:
       type: object
       description: 管理员修改优惠券模板请求。
@@ -17162,6 +17950,67 @@ components:
             type: string
             minLength: 1
           description: 角色权限点
+    PatchedAdminServiceScenarioRequestRequest:
+      type: object
+      description: 创建或修改平台服务项目配置。
+      properties:
+        title:
+          type: string
+          minLength: 1
+          description: 服务名称，最多 30 个字符
+        category_code:
+          type: string
+          minLength: 1
+          description: 服务类目稳定代码
+        currency:
+          type: string
+          minLength: 1
+          default: CNY
+          description: 币种代码，当前仅支持 CNY
+        price_amount_minor:
+          type: integer
+          description: 服务基础价格，单位为分；例如 68.00 元填写 6800
+        duration_minutes:
+          type: integer
+          description: 服务时长，单位为分钟
+        introduction:
+          type: string
+          minLength: 1
+          description: 服务介绍，不能为空
+        cover_media_id:
+          type: string
+          minLength: 1
+          description: 服务封面媒体 ID，必须为本人服务封面媒体
+        gallery_media_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          description: 服务图集媒体 ID，1 到 6 张
+        tag_codes:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          description: 服务标签代码列表，最多 8 个
+        location_type:
+          type: string
+          minLength: 1
+          default: PUBLIC_PLACE
+          description: 服务地点类型，当前仅支持 PUBLIC_PLACE
+        code:
+          type: string
+          minLength: 1
+          description: 平台服务项目稳定代码；创建时必填
+          maxLength: 32
+        is_active:
+          type: boolean
+          default: true
+          description: 服务项目是否允许服务者选择
+        expected_version:
+          type: integer
+          minimum: 1
+          description: 当前配置版本号；修改时必须提供
     PatchedAdminSystemSettingUpdateRequestRequest:
       type: object
       description: 更新基础系统配置。
@@ -17556,12 +18405,27 @@ components:
           type: string
           minLength: 1
           description: 本人上传的服务者申请头像媒体 ID
+        wechat_id:
+          type: string
+          writeOnly: true
+          minLength: 5
+          description: 服务者微信号；仅写入并加密保存，匹配金解锁后返回
+          maxLength: 64
+        wechat_qr_media_id:
+          type: string
+          description: 服务者微信二维码媒体 ID，可选
         life_photo_media_ids:
           type: array
           items:
             type: string
             minLength: 1
           description: 本人上传的生活照媒体 ID 列表，数量受服务端配置限制
+        service_project_codes:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          description: 入驻时选择的平台服务项目代码列表，至少选择 1 个
         expected_version:
           type: integer
           minimum: 1
@@ -17628,6 +18492,14 @@ components:
             type: string
             minLength: 1
           description: 服务者照片墙媒体 ID，可复用申请阶段生活照，必须为 3 到 9 张
+        wechat_id:
+          type: string
+          writeOnly: true
+          description: 服务者微信号；仅写入并加密保存，不返回明文
+          maxLength: 64
+        wechat_qr_media_id:
+          type: string
+          description: 服务者微信二维码媒体 ID；仅保存引用，不返回明文
         category_codes:
           type: array
           items:
@@ -18655,12 +19527,27 @@ components:
           type: string
           minLength: 1
           description: 本人上传的服务者申请头像媒体 ID
+        wechat_id:
+          type: string
+          writeOnly: true
+          minLength: 5
+          description: 服务者微信号；仅写入并加密保存，匹配金解锁后返回
+          maxLength: 64
+        wechat_qr_media_id:
+          type: string
+          description: 服务者微信二维码媒体 ID，可选
         life_photo_media_ids:
           type: array
           items:
             type: string
             minLength: 1
           description: 本人上传的生活照媒体 ID 列表，数量受服务端配置限制
+        service_project_codes:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          description: 入驻时选择的平台服务项目代码列表，至少选择 1 个
       required:
       - age
       - avatar_media_id
@@ -18675,6 +19562,8 @@ components:
       - life_photo_media_ids
       - occupation
       - real_name
+      - service_project_codes
+      - wechat_id
     ProviderApplicationResponse:
       type: object
       description: 脱敏服务者申请响应。
@@ -18730,6 +19619,11 @@ components:
           items:
             type: string
           description: 生活照媒体 ID 列表
+        service_project_codes:
+          type: array
+          items:
+            type: string
+          description: 入驻时选择的平台服务项目代码列表
         real_name_status:
           type: string
           description: 实名认证状态，不返回真实姓名
@@ -18780,6 +19674,10 @@ components:
           - $ref: '#/components/schemas/MediaAssetSummary'
           nullable: true
           description: 身份证反面照片安全摘要，仅本人和管理员审核接口可读取
+        wechat_qr_media_id:
+          type: string
+          nullable: true
+          description: 微信二维码媒体 ID；不返回微信号
         life_photo_media:
           type: array
           items:
@@ -18807,6 +19705,7 @@ components:
       - real_name_status
       - real_name_status_text
       - reject_reason
+      - service_project_codes
       - status
       - status_text
       - submitted_at
@@ -18814,6 +19713,7 @@ components:
       - user_phone_masked
       - user_public_id
       - version
+      - wechat_qr_media_id
     ProviderCategoryDisplay:
       type: object
       description: 服务者资料类目代码和中文展示信息。
@@ -19168,6 +20068,21 @@ components:
           items:
             $ref: '#/components/schemas/ProviderTagDisplay'
           description: 服务者资料标签代码、名称和分类
+        wechat_id:
+          type: string
+          nullable: true
+          description: 服务者微信号；仅服务者本人资料接口回显
+        wechat_qr_media:
+          allOf:
+          - $ref: '#/components/schemas/MediaAssetSummary'
+          nullable: true
+          description: 服务者微信二维码媒体；仅服务者本人资料接口回显
+        wechat_contact_configured:
+          type: boolean
+          description: 是否已维护微信联系方式
+        wechat_qr_configured:
+          type: boolean
+          description: 是否已维护微信二维码
         updated_at:
           type: string
           format: date-time
@@ -19190,6 +20105,10 @@ components:
       - tags
       - updated_at
       - version
+      - wechat_contact_configured
+      - wechat_id
+      - wechat_qr_configured
+      - wechat_qr_media
     ProviderProfileUpdateResponse:
       type: object
       description: 服务者资料修改响应。
@@ -19255,6 +20174,21 @@ components:
           items:
             $ref: '#/components/schemas/ProviderTagDisplay'
           description: 服务者资料标签代码、名称和分类
+        wechat_id:
+          type: string
+          nullable: true
+          description: 服务者微信号；仅服务者本人资料接口回显
+        wechat_qr_media:
+          allOf:
+          - $ref: '#/components/schemas/MediaAssetSummary'
+          nullable: true
+          description: 服务者微信二维码媒体；仅服务者本人资料接口回显
+        wechat_contact_configured:
+          type: boolean
+          description: 是否已维护微信联系方式
+        wechat_qr_configured:
+          type: boolean
+          description: 是否已维护微信二维码
         updated_at:
           type: string
           format: date-time
@@ -19281,6 +20215,10 @@ components:
       - tags
       - updated_at
       - version
+      - wechat_contact_configured
+      - wechat_id
+      - wechat_qr_configured
+      - wechat_qr_media
     ProviderPublicResponse:
       type: object
       description: 公开服务者资料页响应。
@@ -19384,6 +20322,21 @@ components:
           - $ref: '#/components/schemas/MediaAssetSummary'
           nullable: true
           description: 头像媒体
+        wechat_id:
+          type: string
+          nullable: true
+          description: 微信号；仅服务者本人查询时返回，不向普通访客返回
+        wechat_qr_media:
+          allOf:
+          - $ref: '#/components/schemas/MediaAssetSummary'
+          nullable: true
+          description: 微信二维码媒体；仅服务者本人查询时返回
+        wechat_contact_configured:
+          type: boolean
+          description: 是否已填写微信联系方式；仅服务者本人查询时返回真实状态
+        wechat_qr_configured:
+          type: boolean
+          description: 是否已上传微信二维码；仅服务者本人查询时返回真实状态
       required:
       - age
       - avatar_media
@@ -19395,6 +20348,10 @@ components:
       - occupation
       - public_id
       - signature
+      - wechat_contact_configured
+      - wechat_id
+      - wechat_qr_configured
+      - wechat_qr_media
     ProviderReviewListResponse:
       type: object
       description: 服务者评价管理列表响应。
@@ -20937,11 +21894,11 @@ components:
           description: 服务时长，单位为分钟
         pricing_unit:
           type: string
-          description: 计价单位，当前固定为 HOUR 按小时计价
+          description: 计价单位，SERVICE_UNIT 按服务标准时长折算
         price:
           allOf:
           - $ref: '#/components/schemas/Money'
-          description: 服务每小时价格，金额使用最小货币单位
+          description: 服务标准时长价格，金额使用最小货币单位
         price_display:
           type: string
           description: 只读金额展示字符串，不作为提交值
@@ -21346,6 +22303,16 @@ components:
       - page_size
       - summary
       - total
+    ServiceProjectSelectRequestRequest:
+      type: object
+      description: 服务者选择平台服务项目请求。
+      properties:
+        project_code:
+          type: string
+          minLength: 1
+          description: 平台服务项目稳定代码
+      required:
+      - project_code
     ServiceResponse:
       type: object
       description: 服务安全响应。
@@ -21369,14 +22336,14 @@ components:
           description: 服务类目代码和中文展示信息
         pricing_unit:
           type: string
-          description: 计价单位，当前固定为 HOUR 按小时计价
+          description: 计价单位，SERVICE_UNIT 按服务标准时长折算
         price:
           allOf:
           - $ref: '#/components/schemas/Money'
-          description: 服务每小时价格
+          description: 服务标准时长价格
         price_display:
           type: string
-          description: 只读每小时价格展示字符串，不作为提交值
+          description: 只读服务标准时长价格展示字符串，不作为提交值
         duration_minutes:
           type: integer
           description: 服务时长，单位为分钟
@@ -21405,6 +22372,16 @@ components:
         location_type:
           type: string
           description: 服务地点类型
+        source_project_code:
+          type: string
+          nullable: true
+          description: 平台服务项目来源代码；存量自建服务为空
+        source_project_version:
+          type: integer
+          description: 选择平台项目时复制的项目版本号
+        source_type:
+          type: string
+          description: 服务来源类型
         status:
           type: string
           description: 服务状态
@@ -21435,6 +22412,9 @@ components:
       - pricing_unit
       - reject_reason
       - sold_count
+      - source_project_code
+      - source_project_version
+      - source_type
       - status
       - status_text
       - tag_codes
@@ -21455,6 +22435,89 @@ components:
           description: 拒绝原因；拒绝时必填，通过时可省略
       required:
       - expected_version
+    ServiceScenarioResponse:
+      type: object
+      description: 平台可售服务项目。
+      properties:
+        code:
+          type: string
+          description: 平台服务项目稳定代码
+        title:
+          type: string
+          description: 服务项目名称
+        category_code:
+          type: string
+          description: 服务项目类目代码
+        category:
+          allOf:
+          - $ref: '#/components/schemas/ServiceCategoryResponse'
+          description: 服务项目类目展示信息
+        pricing_unit:
+          type: string
+          description: 计价单位，SERVICE_UNIT 按服务标准时长折算
+        price:
+          allOf:
+          - $ref: '#/components/schemas/Money'
+          description: 服务项目标准时长价格
+        price_display:
+          type: string
+          description: 只读价格展示字符串
+        duration_minutes:
+          type: integer
+          description: 服务项目标准时长
+        introduction:
+          type: string
+          description: 服务项目介绍
+        cover_media:
+          allOf:
+          - $ref: '#/components/schemas/MediaAssetSummary'
+          description: 服务项目封面媒体
+        gallery_media:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaAssetSummary'
+          description: 服务项目图集媒体
+        tag_codes:
+          type: array
+          items:
+            type: string
+          description: 服务标签代码
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceTagResponse'
+          description: 服务标签展示信息
+        location_type:
+          type: string
+          description: 服务项目地点类型
+        is_active:
+          type: boolean
+          description: 是否允许服务者选择
+        version:
+          type: integer
+          description: 服务项目版本号
+        updated_at:
+          type: string
+          format: date-time
+          description: 服务项目最近更新时间
+      required:
+      - category
+      - category_code
+      - code
+      - cover_media
+      - duration_minutes
+      - gallery_media
+      - introduction
+      - is_active
+      - location_type
+      - price
+      - price_display
+      - pricing_unit
+      - tag_codes
+      - tags
+      - title
+      - updated_at
+      - version
     ServiceSummary:
       type: object
       description: 服务列表汇总。
@@ -22638,3 +23701,5 @@ tags:
   description: 系统健康、开发辅助或公开元数据接口。
 - name: 系统｜开发辅助
   description: 系统健康、开发辅助或公开元数据接口。
+- name: App端｜其他
+  description: App 用户、服务者或无需登录的公开业务接口。

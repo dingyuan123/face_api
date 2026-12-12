@@ -12,6 +12,7 @@ from django.http import HttpRequest
 from django.utils import timezone
 
 from backend.accounts.models import User
+from backend.catalog.models import ServiceScenario
 from backend.common.context import current_trace_id
 from backend.common.crypto import (
     decrypt_text,
@@ -25,6 +26,7 @@ from backend.common.exceptions import ApiError
 from backend.identity.models import IdentityVerification
 from backend.identity.services import submit_real_name_verification
 from backend.media.services import (
+    CONTACT_QR,
     IDENTITY_CARD_BACK,
     IDENTITY_CARD_FRONT,
     PROVIDER_APPLICATION_AVATAR,
@@ -66,6 +68,8 @@ def validate_application_payload(payload: dict[str, Any]) -> dict[str, Any]:
     real_name = str(payload.get("real_name", "")).strip()
     id_card_number = str(payload.get("id_card_number", "")).strip().upper()
     avatar_media_id = str(payload.get("avatar_media_id", "")).strip()
+    wechat_id = str(payload.get("wechat_id", "")).strip()
+    wechat_qr_media_id = str(payload.get("wechat_qr_media_id", "")).strip()
     id_card_front_media_id = str(payload.get("id_card_front_media_id", "")).strip()
     id_card_back_media_id = str(payload.get("id_card_back_media_id", "")).strip()
     emergency_contact_name = str(payload.get("emergency_contact_name", "")).strip()
@@ -73,6 +77,7 @@ def validate_application_payload(payload: dict[str, Any]) -> dict[str, Any]:
         str(payload.get("emergency_contact_phone", "")).strip().replace(" ", "")
     )
     life_photo_media_ids = payload.get("life_photo_media_ids", [])
+    service_project_codes = payload.get("service_project_codes", [])
     age_value = payload.get("age")
     height_value = payload.get("height_cm")
 
@@ -103,6 +108,10 @@ def validate_application_payload(payload: dict[str, Any]) -> dict[str, Any]:
         details["id_card_number"] = "身份证号格式不正确"
     if not MEDIA_ID_PATTERN.fullmatch(avatar_media_id):
         details["avatar_media_id"] = "头像资源标识不正确"
+    if not 5 <= len(wechat_id) <= 64:
+        details["wechat_id"] = "微信号必须为 5 到 64 个字符"
+    if wechat_qr_media_id and not MEDIA_ID_PATTERN.fullmatch(wechat_qr_media_id):
+        details["wechat_qr_media_id"] = "微信二维码资源标识不正确"
     if not MEDIA_ID_PATTERN.fullmatch(id_card_front_media_id):
         details["id_card_front_media_id"] = "身份证正面照片资源标识不正确"
     if not MEDIA_ID_PATTERN.fullmatch(id_card_back_media_id):
@@ -126,6 +135,23 @@ def validate_application_payload(payload: dict[str, Any]) -> dict[str, Any]:
         if len(set(normalized_photos)) != len(normalized_photos):
             details["life_photo_media_ids"] = "生活照不能重复"
 
+    normalized_projects: list[str] = []
+    if not isinstance(service_project_codes, list):
+        details["service_project_codes"] = "服务项目必须是代码列表"
+    else:
+        normalized_projects = [str(code).strip() for code in service_project_codes]
+        if not normalized_projects:
+            details["service_project_codes"] = "至少选择一个服务项目"
+        if len(set(normalized_projects)) != len(normalized_projects):
+            details["service_project_codes"] = "服务项目不能重复"
+        if any(not code or len(code) > 32 for code in normalized_projects):
+            details["service_project_codes"] = "服务项目代码格式不正确"
+        if ServiceScenario.objects.filter(
+            code__in=normalized_projects,
+            is_active=True,
+        ).count() != len(set(normalized_projects)):
+            details["service_project_codes"] = "服务项目不存在或已停用"
+
     if photo_min > photo_max:
         details["life_photo_media_ids"] = "生活照数量配置无效"
     if details:
@@ -144,11 +170,14 @@ def validate_application_payload(payload: dict[str, Any]) -> dict[str, Any]:
         "real_name": real_name,
         "id_card_number": id_card_number,
         "avatar_media_id": avatar_media_id,
+        "wechat_id": wechat_id,
+        "wechat_qr_media_id": wechat_qr_media_id,
         "id_card_front_media_id": id_card_front_media_id,
         "id_card_back_media_id": id_card_back_media_id,
         "emergency_contact_name": emergency_contact_name,
         "emergency_contact_phone": emergency_contact_phone,
         "life_photo_media_ids": normalized_photos,
+        "service_project_codes": normalized_projects,
     }
 
 
@@ -192,6 +221,12 @@ def _validate_media_assets(user: User, payload: dict[str, Any]) -> None:
         purpose=PROVIDER_APPLICATION_LIFE_PHOTO,
         media_ids=payload["life_photo_media_ids"],
     )
+    if payload.get("wechat_qr_media_id"):
+        get_available_media(
+            user=user,
+            purpose=CONTACT_QR,
+            media_ids=[payload["wechat_qr_media_id"]],
+        )
     get_available_media(
         user=user,
         purpose=IDENTITY_CARD_FRONT,
@@ -208,6 +243,7 @@ def _mark_media_referenced(payload: dict[str, Any]) -> None:
     mark_media_referenced(
         [
             payload["avatar_media_id"],
+            *([payload["wechat_qr_media_id"]] if payload.get("wechat_qr_media_id") else []),
             payload["id_card_front_media_id"],
             payload["id_card_back_media_id"],
             *payload["life_photo_media_ids"],
@@ -304,7 +340,10 @@ def submit_provider_application(
                 emergency_contact_phone_encrypted=encrypt_text(payload["emergency_contact_phone"]),
                 emergency_contact_phone_masked=_mask_phone(payload["emergency_contact_phone"]),
                 avatar_media_id=payload["avatar_media_id"],
+                wechat_id_encrypted=encrypt_text(payload["wechat_id"]),
+                wechat_qr_media_id=payload["wechat_qr_media_id"],
                 life_photo_media_ids=payload["life_photo_media_ids"],
+                service_project_codes=payload["service_project_codes"],
                 real_name_status=real_name_verification.status,
                 face_status=IdentityVerification.Status.NOT_SUBMITTED,
                 idempotency_key=normalized_key,
@@ -437,7 +476,10 @@ def update_application(
         )
         application.emergency_contact_phone_masked = _mask_phone(payload["emergency_contact_phone"])
         application.avatar_media_id = payload["avatar_media_id"]
+        application.wechat_id_encrypted = encrypt_text(payload["wechat_id"])
+        application.wechat_qr_media_id = payload["wechat_qr_media_id"]
         application.life_photo_media_ids = payload["life_photo_media_ids"]
+        application.service_project_codes = payload["service_project_codes"]
         application.real_name_status = real_name_verification.status
         application.face_status = IdentityVerification.Status.NOT_SUBMITTED
         application.status = ProviderApplication.Status.PENDING
@@ -551,6 +593,16 @@ def review_application(
                 ]
             )
             initialize_provider_profile_from_application(application)
+            from backend.catalog.services import select_service_project
+
+            for project_code in application.service_project_codes:
+                select_service_project(
+                    user=application.user,
+                    project_code=str(project_code),
+                    idempotency_key=(
+                        f"provider-application:{application.application_no}:{project_code}"
+                    ),
+                )
         else:
             application.user.provider_status = User.ProviderStatus.REJECTED
             application.user.save(update_fields=["provider_status", "updated_at"])
@@ -574,11 +626,13 @@ def application_payload(
             "height_cm": None,
             "occupation": "",
             "avatar_media_id": None,
+            "wechat_qr_media_id": None,
             "id_card_front_media_id": None,
             "id_card_back_media_id": None,
             "emergency_contact_name": "",
             "emergency_contact_phone_masked": "",
             "life_photo_media_ids": [],
+            "service_project_codes": [],
             "real_name_status": "NOT_SUBMITTED",
             "real_name_status_text": "未提交",
             "face_status": "NOT_SUBMITTED",
@@ -627,6 +681,7 @@ def application_payload(
         else "",
         "emergency_contact_phone_masked": application.emergency_contact_phone_masked,
         "life_photo_media_ids": application.life_photo_media_ids,
+        "service_project_codes": application.service_project_codes,
         "real_name_status": application.real_name_status,
         "real_name_status_text": enum_label(
             IdentityVerification.Status,

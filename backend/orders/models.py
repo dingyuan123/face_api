@@ -19,6 +19,7 @@ class Order(models.Model):
         COMPLETED = "COMPLETED", "已完成"
         CANCELED = "CANCELED", "已取消"
         REFUNDED = "REFUNDED", "已退款"
+        EXPIRED = "EXPIRED", "已过期"
 
     id = models.BigAutoField(primary_key=True, db_comment="订单自增主键")
     order_no = models.UUIDField(
@@ -181,6 +182,11 @@ class Order(models.Model):
         blank=True,
         db_comment="用户评价截止时间，订单完成后 7 天",
     )
+    accept_deadline_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_comment="服务者接单截止时间；超过后订单自动过期",
+    )
 
     class Meta:
         db_table = "orders"
@@ -259,6 +265,7 @@ class OrderRefundRequest(models.Model):
         REJECTED = "REJECTED", "审核拒绝"
         PROCESSING = "PROCESSING", "退款处理中"
         REFUNDED = "REFUNDED", "已退款"
+        EXPIRED = "EXPIRED", "已过期"
         FAILED = "FAILED", "退款失败"
         CANCELED = "CANCELED", "用户撤销"
 
@@ -384,6 +391,7 @@ class OrderStatusLog(models.Model):
         CONFIRMED = "CONFIRMED", "用户确认完成"
         CANCELED = "CANCELED", "取消"
         REFUNDED = "REFUNDED", "退款"
+        EXPIRED = "EXPIRED", "过期"
 
     id = models.BigAutoField(primary_key=True, db_comment="订单事件自增主键")
     order = models.ForeignKey(

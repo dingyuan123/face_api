@@ -18,6 +18,7 @@ class Payment(models.Model):
     class BusinessType(models.TextChoices):
         ORDER = "ORDER", "预约订单"
         MEMBERSHIP_PURCHASE = "MEMBERSHIP_PURCHASE", "会员购买"
+        CONTACT_UNLOCK = "CONTACT_UNLOCK", "信息匹配金"
 
     class Status(models.TextChoices):
         PENDING = "PENDING", "待支付"

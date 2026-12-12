@@ -12,6 +12,7 @@ class MediaAsset(models.Model):
 
     class Purpose(models.TextChoices):
         USER_PROFILE_AVATAR = "USER_PROFILE_AVATAR", "用户个人资料头像"
+        CONTACT_QR = "CONTACT_QR", "联系方式二维码"
         PROVIDER_PROFILE_AVATAR = "PROVIDER_PROFILE_AVATAR", "服务者资料头像"
         PROVIDER_PROFILE_PHOTO = "PROVIDER_PROFILE_PHOTO", "服务者资料照片"
         PROVIDER_APPLICATION_AVATAR = "PROVIDER_APPLICATION_AVATAR", "服务者申请头像"

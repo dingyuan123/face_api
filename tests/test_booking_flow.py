@@ -542,7 +542,7 @@ def test_multi_hour_service_locks_and_releases_all_contiguous_units() -> None:
     first.refresh_from_db()
     second.refresh_from_db()
     assert OrderScheduleSlot.objects.filter(order=created.order).count() == 2
-    assert quote["pricing_unit"] == "HOUR"
+    assert quote["pricing_unit"] == "SERVICE_UNIT"
     assert quote["booking_unit_count"] == 2
     assert quote["hourly_amount_minor"] == 6800
     assert quote["original_amount_minor"] == 13600

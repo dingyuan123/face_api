@@ -16,6 +16,8 @@ from backend.adminops.api.platform_views import (
     AdminCompanyProfileView,
     AdminServiceCategorySettingDetailView,
     AdminServiceCategorySettingView,
+    AdminServiceScenarioSettingDetailView,
+    AdminServiceScenarioSettingView,
 )
 from backend.adminops.api.views import (
     AdminAuditLogView,
@@ -106,6 +108,16 @@ urlpatterns = [
         "settings/service-categories/<str:code>/",
         AdminServiceCategorySettingDetailView.as_view(),
         name="admin-v1-service-category-detail",
+    ),
+    path(
+        "settings/service-projects/",
+        AdminServiceScenarioSettingView.as_view(),
+        name="admin-v1-service-projects",
+    ),
+    path(
+        "settings/service-projects/<str:code>/",
+        AdminServiceScenarioSettingDetailView.as_view(),
+        name="admin-v1-service-project-detail",
     ),
     path(
         "settings/commission-rules/",

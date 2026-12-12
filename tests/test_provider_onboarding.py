@@ -13,6 +13,8 @@ from rest_framework.test import APIClient
 
 from backend.accounts.models import AuthToken, User
 from backend.accounts.services import _token_raw, hash_token
+from backend.catalog.models import ProviderService, ServiceProjectGalleryMedia, ServiceScenario
+from backend.common.crypto import decrypt_text
 from backend.identity.models import IdentityVerification
 from backend.identity.services import review_real_name_verification
 from backend.media.models import MediaAsset
@@ -39,6 +41,8 @@ APPLICATION_BODY = {
     "age": 28,
     "height_cm": 178,
     "occupation": "摄影师",
+    "wechat_id": "jianmianliao_test",
+    "service_project_codes": ["ONBOARDING_PROJECT"],
     "real_name": REAL_NAME,
     "id_card_number": ID_CARD_NUMBER,
     "id_card_front_media_id": ID_CARD_FRONT_MEDIA_ID,
@@ -105,6 +109,13 @@ def ensure_media_assets(user: User, body: dict) -> None:
             for media_id in body["life_photo_media_ids"]
         ],
     ]
+    if body.get("wechat_qr_media_id"):
+        references.append(
+            (
+                body["wechat_qr_media_id"],
+                MediaAsset.Purpose.CONTACT_QR,
+            )
+        )
     for media_id, purpose in references:
         MediaAsset.objects.get_or_create(
             owner=user,
@@ -123,6 +134,23 @@ def ensure_media_assets(user: User, body: dict) -> None:
                 ).hexdigest(),
             },
         )
+    ServiceScenario.objects.get_or_create(
+        code="ONBOARDING_PROJECT",
+        defaults={
+            "title": "台球陪练",
+            "category_id": "SPORT",
+            "price_amount_minor": 6800,
+            "duration_minutes": 60,
+            "introduction": "平台统一维护的台球陪练服务项目。",
+            "cover_media_id": body.get("avatar_media_id", AVATAR_MEDIA_ID),
+        },
+    )
+    project = ServiceScenario.objects.get(code="ONBOARDING_PROJECT")
+    ServiceProjectGalleryMedia.objects.get_or_create(
+        project=project,
+        media_id=LIFE_PHOTO_MEDIA_IDS[0],
+        defaults={"position": 0},
+    )
 
 
 def submit_application(client: APIClient, user: User, body=None, key: str | None = None):
@@ -498,6 +526,10 @@ def test_admin_can_approve_and_application_event_is_recorded() -> None:
     ).exists()
     profile = ProviderProfile.objects.get(user=user)
     user_profile = user.profile
+    selected_service = ProviderService.objects.get(
+        provider_user=user,
+        source_project_id="ONBOARDING_PROJECT",
+    )
     assert user_profile.gender == APPLICATION_BODY["gender"]
     assert user_profile.age == APPLICATION_BODY["age"]
     assert user_profile.height_cm == APPLICATION_BODY["height_cm"]
@@ -512,6 +544,10 @@ def test_admin_can_approve_and_application_event_is_recorded() -> None:
         )
         == LIFE_PHOTO_MEDIA_IDS
     )
+    assert decrypt_text(profile.wechat_id_encrypted) == APPLICATION_BODY["wechat_id"]
+    assert selected_service.status == ProviderService.Status.APPROVED
+    assert selected_service.source_type == "PLATFORM_PROJECT"
+    assert selected_service.title == "台球陪练"
 
 
 def test_admin_rejects_with_reason_then_user_resubmits_with_version_check() -> None:

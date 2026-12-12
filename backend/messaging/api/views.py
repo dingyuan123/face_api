@@ -159,6 +159,7 @@ class ConversationMessagesView(AuthenticatedMessagingView):
             media_id=str(serializer.validated_data["media_id"])
             if serializer.validated_data.get("media_id")
             else None,
+            location=serializer.validated_data.get("location"),
             request=request._request,
         )
         schedule_message_delivery(result)

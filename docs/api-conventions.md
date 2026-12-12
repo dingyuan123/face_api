@@ -20,7 +20,7 @@
 - `[DESIGN]` 敏感词管理接口为 `GET/POST /admin/v1/sensitive-words/`、`PATCH/DELETE /admin/v1/sensitive-words/{word_id}/`；删除采用停用状态并保留审计。
 - `[DESIGN]` 平台数据看板支持 `GET /admin/v1/analytics/overview/`、`/analytics/trends/`、`/analytics/breakdown/`，维度支持 `city/category/service_category/provider/channel`；`category` 与 `service_category` 为兼容别名。
 - `[DESIGN]` 系统设置支持 `GET/PATCH /admin/v1/settings/basic/` 和公告 `GET/POST /admin/v1/settings/announcements/`、`PATCH/DELETE /admin/v1/settings/announcements/{announcement_no}/`；基础配置修改需要版本号并记录审计。
-- `[DESIGN]` 系统设置支持城市、服务类目和佣金规则：`GET/POST /admin/v1/settings/cities/`、`PATCH/DELETE /admin/v1/settings/cities/{code}/`、`GET/POST /admin/v1/settings/service-categories/`、`PATCH/DELETE /admin/v1/settings/service-categories/{code}/`、`GET/PATCH /admin/v1/settings/commission-rules/`。
+- `[DESIGN]` 系统设置支持城市、服务类目、平台服务项目和佣金规则：`GET/POST /admin/v1/settings/cities/`、`PATCH/DELETE /admin/v1/settings/cities/{code}/`、`GET/POST /admin/v1/settings/service-categories/`、`PATCH/DELETE /admin/v1/settings/service-categories/{code}/`、`GET/POST /admin/v1/settings/service-projects/`、`GET/PATCH /admin/v1/settings/service-projects/{code}/`、`GET/PATCH /admin/v1/settings/commission-rules/`。
 - `[DESIGN]` 客服模块使用独立工单，不复用订单 IM 权限：用户接口位于 `/api/v1/support/`，客服工作台位于 `/admin/v1/support/`。工单支持分类、优先级、订单关联、消息、分配、解决和关闭。
 - `[DESIGN]` 同一版本内只做向后兼容新增；删除/改语义/改类型必须新建版本或经过迁移窗口。
 - `[DESIGN]` 每个接口由 `drf-spectacular` 生成 OpenAPI；发布前校验 schema、示例、错误码和幂等说明。
@@ -170,14 +170,17 @@
 | `PATCH` | `/api/v1/provider-profile/me/` | 服务者 Bearer | `expected_version` 乐观锁 |
 | `GET` | `/api/v1/provider-services/` | 服务者 Bearer | `page/page_size/status` 列表和汇总 |
 | `GET` | `/api/v1/provider-dashboard/` | 服务者 Bearer | `range=7d/30d` 工作台和数据看板 |
-| `POST` | `/api/v1/provider-services/` | 服务者 Bearer | 创建 `DRAFT`，支持 `Idempotency-Key` |
-| `GET/PATCH/DELETE` | `/api/v1/provider-services/{service_id}/` | 服务者 Bearer | 查询、编辑、逻辑删除草稿 |
-| `POST` | `/api/v1/provider-services/{service_id}/submit-review/` | 服务者 Bearer | `expected_version` |
+| `POST` | `/api/v1/provider-services/selections/` | 服务者 Bearer | 选择平台服务项目，支持 `Idempotency-Key` |
+| `DELETE` | `/api/v1/provider-services/{service_id}/selection/?expected_version=4` | 服务者 Bearer | 查询参数传递当前服务版本号，取消平台服务项目选择 |
+| `POST` | `/api/v1/provider-services/` | 服务者 Bearer | 不再支持自建服务，返回 `SERVICE_CREATE_FORBIDDEN` |
+| `GET/DELETE` | `/api/v1/provider-services/{service_id}/` | 服务者 Bearer | 查询服务；删除仅兼容存量草稿 |
+| `PATCH` | `/api/v1/provider-services/{service_id}/` | 服务者 Bearer | 不再支持修改服务内容，返回 `SERVICE_EDIT_FORBIDDEN` |
 | `POST` | `/api/v1/provider-services/{service_id}/online/` | 服务者 Bearer | `expected_version` |
 | `POST` | `/api/v1/provider-services/{service_id}/offline/` | 服务者 Bearer | `expected_version` |
 | `GET` | `/api/v1/provider-options/service-categories/` | 公开 | 服务类目配置 |
 | `GET` | `/api/v1/provider-options/service-tags/` | 公开 | 服务标签配置 |
 | `GET` | `/api/v1/provider-options/provider-tags/` | 公开 | 服务者资料标签配置 |
+| `GET` | `/api/v1/provider-options/service-projects/` | 公开 | 可选择的平台服务项目 |
 | `GET` | `/api/v1/admin/provider-services/` | `is_staff` Bearer | 服务管理列表、筛选、分页和汇总 |
 | `GET` | `/api/v1/home/feed/` | 公开/可选 Bearer | 首页服务者卡片流 |
 | `POST` | `/api/v1/home/feed/` | 公开/可选 Bearer | 按浏览者临时坐标返回首页服务者卡片和模糊距离 |
@@ -513,3 +516,39 @@
 
 - `[DESIGN][2026-12-03]` `GET/PATCH /api/v1/users/me/profile/` 和 `GET/PATCH /api/v1/provider-profile/me/` 返回并支持 `gender/age/height_cm/occupation`。
 - `[DESIGN]` `POST/PATCH /api/v1/provider-applications/` 必填 `gender/age/height_cm/occupation`；首页服务者卡片和公开服务者资料返回性别、年龄、身高和职业。
+
+## 30. 信息匹配金和接单过期
+
+- `[DESIGN][2026-12-08]` `GET /api/v1/contact-unlocks/config/` 返回匹配金页面配置；`POST /api/v1/contact-unlocks/` 创建支付，支付成功后返回 `contact`、`conversation_id`，并在会话内同步写入联系方式系统消息。
+- `[DESIGN]` `GET /api/v1/contact-unlocks/{unlock_no}/` 只向付款用户返回解锁状态和联系方式；`GET /api/v1/contact-unlocks/status/{provider_public_id}/` 可查询当前用户是否已解锁及 `conversation_id`。
+- `[DESIGN]` 公开服务者资料的 `viewer_state` 返回 `contact_unlocked/contact_conversation_id`，前端据此决定直接聊天还是展示匹配金解锁入口。
+- `[DESIGN]` `GET /api/v1/orders/?view=ACTIVE` 默认隐藏已完成、已取消、已退款和已过期订单；历史订单使用 `view=HISTORY` 或指定 `status`。
+
+
+## 31. 服务者微信维护和平台服务项目
+
+- `[DESIGN][2026-12-09]` `PATCH /api/v1/provider-profile/me/` 支持 `wechat_id/wechat_qr_media_id`；普通访客公开资料不返回微信明文，只有服务者本人带 Bearer Token 查询自己的 `/api/v1/providers/{public_id}/` 时返回编辑回显字段。
+- `[DESIGN]` 管理端使用 `GET/POST /admin/v1/service-projects/`、`GET/PATCH /admin/v1/service-projects/{code}/` 创建和维护完整服务项目。
+- `[DESIGN]` `GET /api/v1/provider-options/service-projects/` 返回服务者可选择的平台服务项目。
+- `[DESIGN]` `POST /api/v1/provider-services/selections/` 幂等选择服务项目并生成服务者服务；`DELETE /api/v1/provider-services/{service_id}/selection/?expected_version=4` 通过查询参数传递当前服务版本号并取消选择，兼容请求体传参。
+- `[DESIGN]` 原 `POST /api/v1/provider-services/` 和服务内容 `PATCH` 返回 `SERVICE_CREATE_FORBIDDEN/SERVICE_EDIT_FORBIDDEN`；上架、下架接口继续复用。
+
+
+## 32. 聊天位置消息
+
+- `[DESIGN][2026-12-10]` `POST /api/v1/conversations/{conversation_id}/messages/` 的 `message_type` 支持 `LOCATION`，请求需携带 `location` 位置快照。
+- `[DESIGN]` `location` 支持 `latitude/longitude/coordinate_system/accuracy_m/address/province/city/district/poi_id/poi_name/captured_at`；服务端统一返回 `coordinate_system=GCJ02`。
+- `[DESIGN]` 历史消息和 WebSocket `message.created` 返回 `location` 与 `preview_text`；会话详情新增 `last_message_preview`，位置消息显示 `[位置]`。
+
+
+## 33. 服务者入驻项目选择
+
+- `[DESIGN][2026-12-11]` `POST/PATCH /api/v1/provider-applications/` 新增 `service_project_codes`，至少选择一个启用中的平台服务项目。
+- `[DESIGN]` 审核通过后自动生成服务者服务，`GET /api/v1/provider-services/` 返回 `APPROVED` 服务，服务者通过原有 `online/offline` 接口管理。
+- `[DESIGN]` `GET /api/v1/provider-profile/me/` 向服务者本人返回 `wechat_id/wechat_qr_media` 编辑回显，同时保留 `wechat_contact_configured/wechat_qr_configured`。
+
+
+## 34. 服务时长计价
+
+- `[DESIGN][2026-12-11]` `POST /api/v1/orders/quotes/`、`POST /api/v1/orders/` 的 `duration_minutes` 支持任意正分钟数，不再限制为 60 分钟倍数。
+- `[DESIGN]` 报价返回 `pricing_unit=SERVICE_UNIT`、`unit_amount_minor`、`booking_unit_count`；`booking_unit_count = duration_minutes / service.duration_minutes`，金额按服务标准时长折算。

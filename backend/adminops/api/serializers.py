@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
+from backend.catalog.api.serializers import (
+    ServiceCreateRequestSerializer,
+    ServiceScenarioResponseSerializer,
+)
 from backend.media.api.serializers import MediaAssetSummarySerializer
 from backend.orders.api.serializers import OrderResponseSerializer
 from backend.payouts.api.serializers import (
@@ -450,9 +454,22 @@ class AdminConfigOptionRequestSerializer(serializers.Serializer):
 
     code = serializers.CharField(required=False, max_length=32, help_text="稳定代码")
     name = serializers.CharField(required=False, max_length=50, help_text="展示名称")
-    sort_order = serializers.IntegerField(required=False, default=0, min_value=0)
-    is_active = serializers.BooleanField(required=False, default=True)
-    expected_version = serializers.IntegerField(required=False, min_value=1)
+    sort_order = serializers.IntegerField(
+        required=False,
+        default=0,
+        min_value=0,
+        help_text="服务场景展示排序值",
+    )
+    is_active = serializers.BooleanField(
+        required=False,
+        default=True,
+        help_text="服务场景是否允许服务者选择",
+    )
+    expected_version = serializers.IntegerField(
+        required=False,
+        min_value=1,
+        help_text="当前配置版本号；修改时必须提供",
+    )
 
 
 class AdminConfigOptionResponseSerializer(serializers.Serializer):
@@ -469,6 +486,36 @@ class AdminConfigOptionListResponseSerializer(serializers.Serializer):
     """配置项列表。"""
 
     items = AdminConfigOptionResponseSerializer(many=True, help_text="配置项")
+
+
+class AdminServiceScenarioRequestSerializer(ServiceCreateRequestSerializer):
+    """创建或修改平台服务项目配置。"""
+
+    code = serializers.CharField(
+        required=False,
+        max_length=32,
+        help_text="平台服务项目稳定代码；创建时必填",
+    )
+    is_active = serializers.BooleanField(
+        required=False,
+        default=True,
+        help_text="服务项目是否允许服务者选择",
+    )
+    expected_version = serializers.IntegerField(
+        required=False,
+        min_value=1,
+        help_text="当前配置版本号；修改时必须提供",
+    )
+
+
+class AdminServiceScenarioResponseSerializer(ServiceScenarioResponseSerializer):
+    """平台服务项目配置响应。"""
+
+
+class AdminServiceScenarioListResponseSerializer(serializers.Serializer):
+    """平台服务项目配置列表响应。"""
+
+    items = AdminServiceScenarioResponseSerializer(many=True, help_text="服务项目配置列表")
 
 
 class AdminCommissionRuleResponseSerializer(serializers.Serializer):

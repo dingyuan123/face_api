@@ -9,10 +9,13 @@ from backend.catalog.api.views import (
     ProviderServiceListCreateView,
     ProviderServiceOfflineView,
     ProviderServiceOnlineView,
+    ProviderServiceProjectDeselectView,
+    ProviderServiceProjectSelectView,
     ProviderServiceSubmitReviewView,
     ProviderTagOptionsView,
     PublicServiceDetailView,
     ServiceCategoryOptionsView,
+    ServiceScenarioOptionsView,
     ServiceTagOptionsView,
 )
 
@@ -33,6 +36,11 @@ urlpatterns = [
         name="provider-service-tags",
     ),
     path(
+        "provider-options/service-projects/",
+        ServiceScenarioOptionsView.as_view(),
+        name="provider-service-projects",
+    ),
+    path(
         "provider-options/provider-tags/",
         ProviderTagOptionsView.as_view(),
         name="provider-profile-tags",
@@ -41,6 +49,16 @@ urlpatterns = [
         "provider-services/",
         ProviderServiceListCreateView.as_view(),
         name="provider-services",
+    ),
+    path(
+        "provider-services/selections/",
+        ProviderServiceProjectSelectView.as_view(),
+        name="provider-service-project-select",
+    ),
+    path(
+        "provider-services/<uuid:service_id>/selection/",
+        ProviderServiceProjectDeselectView.as_view(),
+        name="provider-service-project-deselect",
     ),
     path(
         "provider-services/<uuid:service_id>/",

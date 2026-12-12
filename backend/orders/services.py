@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from django.conf import settings
@@ -116,22 +116,30 @@ def _range_booking_context(
     *,
     start_at: datetime,
     duration_minutes: int | None,
-) -> tuple[datetime, datetime, int, int]:
-    """校验新版时间区间预约并计算结束时间、小时数和原价。"""
+) -> tuple[datetime, datetime, float, int]:
+    """校验时间区间预约，并按服务标准时长折算优惠前原价。"""
 
     normalized_start = _normalize_range_start(start_at)
-    duration = int(duration_minutes or service.duration_minutes)
-    if duration <= 0 or duration % 60 != 0:
-        raise _invalid("duration_minutes", "预约时长必须是 60 分钟的倍数")
+    duration = int(duration_minutes if duration_minutes is not None else service.duration_minutes)
+    if duration <= 0:
+        raise _invalid("duration_minutes", "预约时长必须大于 0")
     if (
         settings.SCHEDULE_MAX_BOOKING_MINUTES > 0
         and duration > settings.SCHEDULE_MAX_BOOKING_MINUTES
     ):
         raise _invalid("duration_minutes", "预约时长超过当前允许的最大预约时长")
+    if service.duration_minutes <= 0:
+        raise _invalid("service_id", "服务标准时长无效")
     if normalized_start <= timezone.now():
         raise _invalid("start_at", "不能预约过去的时间")
-    booking_unit_count = duration // 60
-    original_amount_minor = service.price_amount_minor * booking_unit_count
+    booking_unit_count = round(duration / service.duration_minutes, 6)
+    original_amount_minor = int(
+        (
+            Decimal(service.price_amount_minor)
+            * Decimal(duration)
+            / Decimal(service.duration_minutes)
+        ).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+    )
     end_at = normalized_start + timedelta(minutes=duration)
     return normalized_start, end_at, booking_unit_count, original_amount_minor
 
@@ -258,11 +266,12 @@ def _quote_range_order(
         ]
     payable_amount_minor = original_amount_minor - discount_amount_minor
     return {
-        "pricing_unit": "HOUR",
+        "pricing_unit": "SERVICE_UNIT",
         "currency": service.currency,
+        "unit_amount_minor": service.price_amount_minor,
         "hourly_amount_minor": service.price_amount_minor,
         "booking_unit_count": booking_unit_count,
-        "duration_minutes": booking_unit_count * 60,
+        "duration_minutes": int((end_at - normalized_start).total_seconds() // 60),
         "start_at": normalized_start,
         "end_at": end_at,
         "original_amount_minor": original_amount_minor,
@@ -400,7 +409,7 @@ def quote_order(
         ]
     payable_amount_minor = original_amount_minor - discount_amount_minor
     return {
-        "pricing_unit": "HOUR",
+        "pricing_unit": "SERVICE_UNIT",
         "currency": service.currency,
         "hourly_amount_minor": service.price_amount_minor,
         "booking_unit_count": booking_unit_count,
@@ -486,6 +495,7 @@ def _order_status_text(status: str) -> str:
         Order.Status.COMPLETED: "已完成",
         Order.Status.CANCELED: "已取消",
         Order.Status.REFUNDED: "已退款",
+        Order.Status.EXPIRED: "已过期",
     }[status]
 
 
@@ -1050,17 +1060,18 @@ def _create_range_order(
                 schedule_slot=None,
                 scheduled_start_at=start_at,
                 scheduled_end_at=end_at,
-                duration_minutes=booking_unit_count * 60,
+                duration_minutes=duration_minutes or service.duration_minutes,
                 service_snapshot={
                     "id": str(service.public_id),
                     "service_id": str(service.public_id),
                     "title": service.title,
                     "category_code": service.category.code,
-                    "pricing_unit": "HOUR",
+                    "pricing_unit": "SERVICE_UNIT",
                     "currency": service.currency,
+                    "unit_amount_minor": service.price_amount_minor,
                     "hourly_amount_minor": service.price_amount_minor,
                     "booking_unit_count": booking_unit_count,
-                    "duration_minutes": booking_unit_count * 60,
+                    "duration_minutes": duration_minutes or service.duration_minutes,
                     "introduction": service.introduction,
                     "cover_media_id": service.cover_media_id,
                     "gallery_media_ids": gallery_media_ids,
@@ -1086,7 +1097,7 @@ def _create_range_order(
                     "booking_mode": "TIME_RANGE",
                     "start_at": start_at.isoformat(),
                     "end_at": end_at.isoformat(),
-                    "duration_minutes": booking_unit_count * 60,
+                    "duration_minutes": duration_minutes or service.duration_minutes,
                     "required_unit_count": booking_unit_count,
                     "version": service.version,
                 },
@@ -1347,7 +1358,7 @@ def create_order(
                     "service_id": str(service.public_id),
                     "title": service.title,
                     "category_code": service.category.code,
-                    "pricing_unit": "HOUR",
+                    "pricing_unit": "SERVICE_UNIT",
                     "currency": service.currency,
                     "hourly_amount_minor": service.price_amount_minor,
                     "booking_unit_count": required_slot_count,
@@ -1625,12 +1636,19 @@ def _confirm_order_paid(*, order: Order, payment: Payment, actor_user_id: int) -
     order.status = Order.Status.PENDING_ACCEPT
     order.paid_amount_minor = payment.amount_minor
     order.paid_at = payment.paid_at or timezone.now()
+    accept_timeout_minutes = int(settings.ORDER_ACCEPT_TIMEOUT_MINUTES)
+    order.accept_deadline_at = (
+        timezone.now() + timedelta(minutes=accept_timeout_minutes)
+        if accept_timeout_minutes > 0
+        else None
+    )
     order.version += 1
     order.save(
         update_fields=[
             "status",
             "paid_amount_minor",
             "paid_at",
+            "accept_deadline_at",
             "version",
             "updated_at",
         ]
@@ -1915,11 +1933,44 @@ def reject_order(
         return order
 
 
+def expire_pending_accept_orders(*, limit: int = 100) -> dict[str, int]:
+    """幂等处理超过接单截止时间的订单并释放预约时间。"""
+
+    now = timezone.now()
+    expired_count = 0
+    candidates = (
+        Order.objects.select_for_update(of=("self",))
+        .filter(
+            status=Order.Status.PENDING_ACCEPT,
+            accept_deadline_at__isnull=False,
+            accept_deadline_at__lte=now,
+        )
+        .order_by("accept_deadline_at", "id")[:limit]
+    )
+    with transaction.atomic():
+        for order in candidates:
+            previous_status = order.status
+            order.status = Order.Status.EXPIRED
+            order.version += 1
+            order.save(update_fields=["status", "version", "updated_at"])
+            _release_schedule_slots(order)
+            _record_event(
+                order=order,
+                event_type=OrderStatusLog.EventType.EXPIRED,
+                from_status=previous_status,
+                actor_user_id=None,
+                reason="服务者接单超时",
+            )
+            expired_count += 1
+    return {"expired_count": expired_count}
+
+
 def list_orders(
     *,
     user: User,
     role: str,
     status: str | None = None,
+    view: str = "ACTIVE",
     request: HttpRequest | None = None,
 ) -> list[dict[str, Any]]:
     """返回当前用户或服务者订单列表。"""
@@ -1928,6 +1979,8 @@ def list_orders(
         raise _invalid("role", "订单角色参数不正确")
     if status and status not in Order.Status.values:
         raise _invalid("status", "订单状态不存在")
+    if view not in {"ACTIVE", "HISTORY", "ALL"}:
+        raise _invalid("view", "订单视图参数不正确")
     queryset = Order.objects.select_related(
         "user",
         "user__profile",
@@ -1940,6 +1993,15 @@ def list_orders(
     queryset = queryset.filter(user=user) if role == "USER" else queryset.filter(provider_user=user)
     if status:
         queryset = queryset.filter(status=status)
+    elif view == "ACTIVE":
+        queryset = queryset.exclude(
+            status__in=[
+                Order.Status.COMPLETED,
+                Order.Status.CANCELED,
+                Order.Status.REFUNDED,
+                Order.Status.EXPIRED,
+            ]
+        )
     return [order_payload(item, request) for item in queryset.order_by("-created_at", "-id")]
 
 

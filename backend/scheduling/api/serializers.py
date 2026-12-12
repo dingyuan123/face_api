@@ -17,8 +17,8 @@ class ScheduleSlotServiceSerializer(serializers.Serializer):
     id = serializers.UUIDField(help_text="服务 UUID；服务者通用时段为空")
     title = serializers.CharField(help_text="服务名称")
     duration_minutes = serializers.IntegerField(help_text="服务时长，单位为分钟")
-    pricing_unit = serializers.CharField(help_text="计价单位，当前固定为 HOUR 按小时计价")
-    price = MoneySerializer(help_text="服务每小时价格，金额使用最小货币单位")
+    pricing_unit = serializers.CharField(help_text="计价单位，SERVICE_UNIT 按服务标准时长折算")
+    price = MoneySerializer(help_text="服务标准时长价格，金额使用最小货币单位")
     price_display = serializers.CharField(help_text="只读金额展示字符串，不作为提交值")
 
 

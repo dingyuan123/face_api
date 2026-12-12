@@ -15,6 +15,7 @@ from backend.accounts.models import User
 from backend.accounts.services import hash_phone
 from backend.adminops.auth import write_admin_operation
 from backend.adminops.models import AdminOperationLog
+from backend.media.models import MediaAsset
 from backend.orders.models import Order
 from backend.orders.services import create_order_refund_request
 from backend.payouts.models import (
@@ -599,8 +600,28 @@ def test_admin_can_use_platform_analytics_settings_and_announcements() -> None:
 
 def test_admin_can_manage_city_category_and_commission_rules() -> None:
     client = APIClient()
-    create_admin("13800130015")
+    admin = create_admin("13800130015")
     headers = login_headers(client, "13800130015")
+    cover_media_id = str(uuid.uuid4())
+    gallery_media_id = str(uuid.uuid4())
+    for media_id, marker in ((cover_media_id, "cover"), (gallery_media_id, "gallery")):
+        MediaAsset.objects.create(
+            public_id=media_id,
+            owner=admin,
+            purpose=(
+                MediaAsset.Purpose.PROVIDER_SERVICE_COVER
+                if marker == "cover"
+                else MediaAsset.Purpose.PROVIDER_SERVICE_GALLERY
+            ),
+            storage_key=f"admin-project/{media_id}",
+            content_type="image/jpeg",
+            extension="jpg",
+            byte_size=1024,
+            width=800,
+            height=800,
+            sha256=f"{marker:0<64}",
+            request_fingerprint=f"{marker:0<64}",
+        )
 
     city = client.post(
         reverse("admin-v1-cities"),
@@ -623,6 +644,36 @@ def test_admin_can_manage_city_category_and_commission_rules() -> None:
         format="json",
         **headers,
     )
+    project_body = {
+        "code": "MOVIE",
+        "title": "看电影",
+        "category_code": "ENTERTAINMENT",
+        "currency": "CNY",
+        "price_amount_minor": 6800,
+        "duration_minutes": 30,
+        "introduction": "平台统一维护的看电影服务项目。",
+        "cover_media_id": cover_media_id,
+        "gallery_media_ids": [gallery_media_id],
+        "tag_codes": ["FRIENDLY"],
+        "location_type": "PUBLIC_PLACE",
+        "is_active": True,
+    }
+    scenario = client.post(
+        reverse("admin-v1-service-projects"),
+        project_body,
+        format="json",
+        **headers,
+    )
+    updated_scenario = client.patch(
+        reverse("admin-v1-service-project-detail", args=["MOVIE"]),
+        {
+            **project_body,
+            "title": "看电影 · 标准场",
+            "expected_version": scenario.json()["data"]["version"],
+        },
+        format="json",
+        **headers,
+    )
     commission = client.patch(
         reverse("admin-v1-commission-rules"),
         {
@@ -635,5 +686,8 @@ def test_admin_can_manage_city_category_and_commission_rules() -> None:
 
     assert city.status_code == category.status_code == 201
     assert updated_city.status_code == commission.status_code == 200
+    assert scenario.status_code == 201
+    assert updated_scenario.status_code == 200
+    assert updated_scenario.json()["data"]["title"] == "看电影 · 标准场"
     assert updated_city.json()["data"]["name"] == "测试城市V2"
     assert commission.json()["data"]["provider_commission_rate_bps"] == 1200

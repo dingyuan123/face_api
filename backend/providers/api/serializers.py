@@ -46,10 +46,26 @@ class ProviderApplicationInputSerializer(serializers.Serializer):
         help_text="紧急联系人手机号；服务端加密保存，只返回脱敏值",
     )
     avatar_media_id = serializers.CharField(help_text="本人上传的服务者申请头像媒体 ID")
+    wechat_id = serializers.CharField(
+        write_only=True,
+        min_length=5,
+        max_length=64,
+        help_text="服务者微信号；仅写入并加密保存，匹配金解锁后返回",
+    )
+    wechat_qr_media_id = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        help_text="服务者微信二维码媒体 ID，可选",
+    )
     life_photo_media_ids = serializers.ListField(
         child=serializers.CharField(),
         allow_empty=True,
         help_text="本人上传的生活照媒体 ID 列表，数量受服务端配置限制",
+    )
+    service_project_codes = serializers.ListField(
+        child=serializers.CharField(),
+        allow_empty=False,
+        help_text="入驻时选择的平台服务项目代码列表，至少选择 1 个",
     )
 
     def validate(self, attrs: dict) -> dict:
@@ -94,6 +110,10 @@ class ProviderApplicationResponseSerializer(serializers.Serializer):
         child=serializers.CharField(),
         help_text="生活照媒体 ID 列表",
     )
+    service_project_codes = serializers.ListField(
+        child=serializers.CharField(),
+        help_text="入驻时选择的平台服务项目代码列表",
+    )
     real_name_status = serializers.CharField(help_text="实名认证状态，不返回真实姓名")
     real_name_status_text = serializers.CharField(help_text="实名认证状态中文含义")
     face_status = serializers.CharField(help_text="人脸认证状态")
@@ -105,6 +125,10 @@ class ProviderApplicationResponseSerializer(serializers.Serializer):
     user_public_id = serializers.UUIDField(help_text="申请人对外用户标识")
     user_phone_masked = serializers.CharField(help_text="申请人脱敏手机号")
     avatar_media = MediaAssetSummarySerializer(allow_null=True, help_text="头像媒体安全摘要")
+    wechat_qr_media_id = serializers.CharField(
+        allow_null=True,
+        help_text="微信二维码媒体 ID；不返回微信号",
+    )
     id_card_front_media = MediaAssetSummarySerializer(
         allow_null=True,
         help_text="身份证正面照片安全摘要，仅本人和管理员审核接口可读取",
@@ -112,6 +136,10 @@ class ProviderApplicationResponseSerializer(serializers.Serializer):
     id_card_back_media = MediaAssetSummarySerializer(
         allow_null=True,
         help_text="身份证反面照片安全摘要，仅本人和管理员审核接口可读取",
+    )
+    wechat_qr_media_id = serializers.CharField(
+        allow_null=True,
+        help_text="微信二维码媒体 ID；不返回微信号",
     )
     life_photo_media = MediaAssetSummarySerializer(many=True, help_text="生活照媒体安全摘要列表")
 

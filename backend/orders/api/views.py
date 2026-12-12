@@ -322,6 +322,12 @@ class OrderListCreateView(APIView):
                 required=False,
                 description="订单状态筛选",
             ),
+            OpenApiParameter(
+                "view",
+                type=str,
+                required=False,
+                description="订单视图：ACTIVE 仅活跃订单、HISTORY 历史订单、ALL 全部订单",
+            ),
         ],
         responses={200: OrderResponseSerializer(many=True)},
     )
@@ -332,6 +338,7 @@ class OrderListCreateView(APIView):
                 user=request.user,
                 role=role,
                 status=request.query_params.get("status"),
+                view=request.query_params.get("view", "ACTIVE"),
                 request=request,
             )
         )

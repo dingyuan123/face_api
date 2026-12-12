@@ -38,6 +38,28 @@ class ProviderTagResponseSerializer(serializers.Serializer):
     sort_order = serializers.IntegerField(help_text="服务者标签展示排序值")
 
 
+class ServiceScenarioResponseSerializer(serializers.Serializer):
+    """平台可售服务项目。"""
+
+    code = serializers.CharField(help_text="平台服务项目稳定代码")
+    title = serializers.CharField(help_text="服务项目名称")
+    category_code = serializers.CharField(help_text="服务项目类目代码")
+    category = ServiceCategoryResponseSerializer(help_text="服务项目类目展示信息")
+    pricing_unit = serializers.CharField(help_text="计价单位，SERVICE_UNIT 按服务标准时长折算")
+    price = MoneySerializer(help_text="服务项目标准时长价格")
+    price_display = serializers.CharField(help_text="只读价格展示字符串")
+    duration_minutes = serializers.IntegerField(help_text="服务项目标准时长")
+    introduction = serializers.CharField(help_text="服务项目介绍")
+    cover_media = MediaAssetSummarySerializer(help_text="服务项目封面媒体")
+    gallery_media = MediaAssetSummarySerializer(many=True, help_text="服务项目图集媒体")
+    tag_codes = serializers.ListField(child=serializers.CharField(), help_text="服务标签代码")
+    tags = ServiceTagResponseSerializer(many=True, help_text="服务标签展示信息")
+    location_type = serializers.CharField(help_text="服务项目地点类型")
+    is_active = serializers.BooleanField(help_text="是否允许服务者选择")
+    version = serializers.IntegerField(help_text="服务项目版本号")
+    updated_at = serializers.DateTimeField(help_text="服务项目最近更新时间")
+
+
 class ServiceCreateRequestSerializer(serializers.Serializer):
     """创建服务草稿请求。"""
 
@@ -83,9 +105,9 @@ class ServiceResponseSerializer(serializers.Serializer):
     title = serializers.CharField(help_text="服务名称")
     category_code = serializers.CharField(help_text="服务类目代码")
     category = ServiceCategoryResponseSerializer(help_text="服务类目代码和中文展示信息")
-    pricing_unit = serializers.CharField(help_text="计价单位，当前固定为 HOUR 按小时计价")
-    price = MoneySerializer(help_text="服务每小时价格")
-    price_display = serializers.CharField(help_text="只读每小时价格展示字符串，不作为提交值")
+    pricing_unit = serializers.CharField(help_text="计价单位，SERVICE_UNIT 按服务标准时长折算")
+    price = MoneySerializer(help_text="服务标准时长价格")
+    price_display = serializers.CharField(help_text="只读服务标准时长价格展示字符串，不作为提交值")
     duration_minutes = serializers.IntegerField(help_text="服务时长，单位为分钟")
     introduction = serializers.CharField(help_text="服务介绍")
     cover_media = MediaAssetSummarySerializer(help_text="服务封面媒体摘要")
@@ -96,6 +118,14 @@ class ServiceResponseSerializer(serializers.Serializer):
         help_text="服务标签代码、名称和分类",
     )
     location_type = serializers.CharField(help_text="服务地点类型")
+    source_project_code = serializers.CharField(
+        allow_null=True,
+        help_text="平台服务项目来源代码；存量自建服务为空",
+    )
+    source_project_version = serializers.IntegerField(
+        help_text="选择平台项目时复制的项目版本号",
+    )
+    source_type = serializers.CharField(help_text="服务来源类型")
     status = serializers.CharField(help_text="服务状态")
     status_text = serializers.CharField(help_text="服务状态中文含义")
     reject_reason = serializers.CharField(help_text="审核拒绝原因")
@@ -157,6 +187,12 @@ class AdminServiceListResponseSerializer(serializers.Serializer):
     page = serializers.IntegerField(help_text="当前页码")
     page_size = serializers.IntegerField(help_text="每页数量")
     summary = AdminServiceSummarySerializer(help_text="全平台服务状态汇总")
+
+
+class ServiceProjectSelectRequestSerializer(serializers.Serializer):
+    """服务者选择平台服务项目请求。"""
+
+    project_code = serializers.CharField(help_text="平台服务项目稳定代码")
 
 
 class ExpectedVersionSerializer(serializers.Serializer):

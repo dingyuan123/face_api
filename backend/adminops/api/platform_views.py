@@ -28,6 +28,9 @@ from backend.adminops.api.serializers import (
     AdminConfigOptionListResponseSerializer,
     AdminConfigOptionRequestSerializer,
     AdminConfigOptionResponseSerializer,
+    AdminServiceScenarioListResponseSerializer,
+    AdminServiceScenarioRequestSerializer,
+    AdminServiceScenarioResponseSerializer,
     AdminSystemSettingResponseSerializer,
     AdminSystemSettingUpdateRequestSerializer,
 )
@@ -41,19 +44,23 @@ from backend.adminops.platform_services import (
     create_announcement,
     create_city_setting,
     create_service_category_setting,
+    create_service_scenario_setting,
     get_basic_settings,
     get_commission_rules,
     list_announcements,
     list_city_settings,
     list_service_category_settings,
+    list_service_scenario_settings,
     platform_analytics_breakdown,
     platform_analytics_overview,
     platform_analytics_trends,
+    set_service_scenario_active,
     update_announcement,
     update_basic_settings,
     update_city_setting,
     update_commission_rules,
     update_service_category_setting,
+    update_service_scenario_setting,
 )
 from backend.common.errors import ERROR_MESSAGES, ErrorCode
 from backend.common.exceptions import ApiError
@@ -440,6 +447,84 @@ class AdminServiceCategorySettingDetailView(APIView):
                     "is_active": False,
                     "expected_version": int(request.data.get("expected_version", 0)),
                 },
+            )
+        )
+
+
+class AdminServiceScenarioSettingView(APIView):
+    """平台服务项目配置列表和创建接口。"""
+
+    authentication_classes: ClassVar[list[type[BaseAuthentication]]] = [
+        AdminBearerTokenAuthentication
+    ]
+    permission_classes: ClassVar[list[type[BasePermission]]] = [IsAuthenticated]
+
+    @extend_schema(
+        summary="查看服务项目配置",
+        responses={200: AdminServiceScenarioListResponseSerializer},
+    )
+    def get(self, request: Request) -> Response:
+        require_admin_permission(request.user, "admin.settings.read")
+        return Response({"items": list_service_scenario_settings(request=request)})
+
+    @extend_schema(
+        summary="创建服务项目配置",
+        request=AdminServiceScenarioRequestSerializer,
+        responses={201: AdminServiceScenarioResponseSerializer},
+    )
+    def post(self, request: Request) -> Response:
+        require_admin_permission(request.user, "admin.settings.write")
+        serializer = AdminServiceScenarioRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return Response(
+            create_service_scenario_setting(
+                operator=request.user,
+                payload=dict(serializer.validated_data),
+                request=request,
+            ),
+            status=201,
+        )
+
+
+class AdminServiceScenarioSettingDetailView(APIView):
+    """平台服务项目配置修改接口。"""
+
+    authentication_classes: ClassVar[list[type[BaseAuthentication]]] = [
+        AdminBearerTokenAuthentication
+    ]
+    permission_classes: ClassVar[list[type[BasePermission]]] = [IsAuthenticated]
+
+    @extend_schema(
+        summary="修改服务项目配置",
+        request=AdminServiceScenarioRequestSerializer,
+        responses={200: AdminServiceScenarioResponseSerializer},
+    )
+    def patch(self, request: Request, code: str) -> Response:
+        require_admin_permission(request.user, "admin.settings.write")
+        serializer = AdminServiceScenarioRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return Response(
+            update_service_scenario_setting(
+                operator=request.user,
+                code=code,
+                payload=dict(serializer.validated_data),
+                request=request,
+            )
+        )
+
+    @extend_schema(
+        summary="停用服务项目配置",
+        responses={200: AdminServiceScenarioResponseSerializer},
+    )
+    def delete(self, request: Request, code: str) -> Response:
+        require_admin_permission(request.user, "admin.settings.write")
+        return Response(
+            set_service_scenario_active(
+                operator=request.user,
+                code=code,
+                expected_version=int(request.data.get("expected_version", 0)),
+                is_active=False,
+                request=request,
             )
         )
 

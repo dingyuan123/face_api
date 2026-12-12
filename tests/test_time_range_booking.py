@@ -7,9 +7,16 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from backend.catalog.models import ProviderService
 from backend.common.exceptions import ApiError
 from backend.locations.services import build_location_selection_token
-from backend.orders.services import create_order, quote_order
+from backend.orders.models import Order
+from backend.orders.services import (
+    create_order,
+    expire_pending_accept_orders,
+    pay_order,
+    quote_order,
+)
 from backend.providers.models import ProviderProfile
 from tests.test_booking_flow import (
     auth_headers,
@@ -51,6 +58,49 @@ def test_time_range_booking_uses_start_time_and_duration() -> None:
     assert created.order.scheduled_start_at == start_at
     assert created.order.scheduled_end_at == start_at + timedelta(minutes=120)
     assert created.order.schedule_slot is None
+
+
+def test_time_range_booking_calculates_30_minute_service_price() -> None:
+    """服务标准时长为 30 分钟时，预约 30 分钟按该服务时长价格计价。"""
+
+    _provider, service, _ = create_provider_fixture("time-range-30-minute-provider")
+    ProviderService.objects.filter(pk=service.pk).update(
+        duration_minutes=30,
+        price_amount_minor=6800,
+    )
+    service.refresh_from_db()
+    customer = create_customer(
+        "time-range-30-minute-customer",
+        create_user("time-range-30-minute-admin", is_staff=True),
+    )
+    start_at = (timezone.now() + timedelta(days=1)).replace(
+        minute=0,
+        second=0,
+        microsecond=0,
+    )
+
+    quote = quote_order(
+        user=customer,
+        service_id=str(service.public_id),
+        start_at=start_at,
+        duration_minutes=30,
+    )
+    created = create_order(
+        user=customer,
+        service_id=str(service.public_id),
+        start_at=start_at,
+        duration_minutes=30,
+        note="30 分钟羽毛球陪练",
+        expected_service_version=service.version,
+        idempotency_key="time-range-30-minute-order-1",
+    )
+
+    assert quote["pricing_unit"] == "SERVICE_UNIT"
+    assert quote["booking_unit_count"] == 1.0
+    assert quote["duration_minutes"] == 30
+    assert quote["original_amount_minor"] == 6800
+    assert created.order.original_price_amount_minor == 6800
+    assert created.order.duration_minutes == 30
 
 
 def test_time_range_booking_rejects_overlapping_orders() -> None:
@@ -155,3 +205,37 @@ def test_time_range_booking_api_does_not_require_slot_id() -> None:
 
     assert response.status_code == 201
     assert response.json()["data"]["schedule_slot"]["booking_mode"] == "TIME_RANGE"
+
+
+def test_pending_accept_order_expires_and_hides_from_active_list() -> None:
+    _provider, service, _ = create_provider_fixture("time-range-expire-provider")
+    admin = create_user("time-range-expire-admin", is_staff=True)
+    customer = create_customer("time-range-expire-customer", admin)
+    start_at = (timezone.now() + timedelta(days=1)).replace(
+        minute=0,
+        second=0,
+        microsecond=0,
+    )
+    created = create_order(
+        user=customer,
+        service_id=str(service.public_id),
+        start_at=start_at,
+        duration_minutes=60,
+        note="超时订单",
+        expected_service_version=service.version,
+        idempotency_key="time-range-expire-1",
+    )
+    pay_order(
+        user=customer,
+        order_no=str(created.order.order_no),
+        expected_version=created.order.version,
+    )
+    Order.objects.filter(pk=created.order.pk).update(
+        accept_deadline_at=timezone.now() - timedelta(minutes=1)
+    )
+
+    result = expire_pending_accept_orders()
+
+    created.order.refresh_from_db()
+    assert result["expired_count"] == 1
+    assert created.order.status == Order.Status.EXPIRED

@@ -17,8 +17,10 @@ from backend.catalog.api.serializers import (
     ServiceCategoryResponseSerializer,
     ServiceCreateRequestSerializer,
     ServiceListResponseSerializer,
+    ServiceProjectSelectRequestSerializer,
     ServiceResponseSerializer,
     ServiceReviewRequestSerializer,
+    ServiceScenarioResponseSerializer,
     ServiceTagResponseSerializer,
     ServiceUpdateRequestSerializer,
 )
@@ -27,12 +29,15 @@ from backend.catalog.services import (
     change_service_visibility,
     create_service,
     delete_service,
+    deselect_service_project,
     get_public_service_payload,
     get_service_payload,
     list_admin_service_payloads,
     list_service_payloads,
+    list_service_scenario_options,
     provider_tag_payloads,
     review_service,
+    select_service_project,
     service_category_payloads,
     service_payload,
     service_tag_payloads,
@@ -94,6 +99,21 @@ class ServiceTagOptionsView(APIView):
         return Response(service_tag_payloads())
 
 
+class ServiceScenarioOptionsView(APIView):
+    """平台服务项目配置查询接口。"""
+
+    authentication_classes: ClassVar[list[type[BaseAuthentication]]] = []
+    permission_classes: ClassVar[list[type[BasePermission]]] = [AllowAny]
+
+    @extend_schema(
+        auth=[],
+        summary="获取可选择的平台服务项目",
+        responses={200: ServiceScenarioResponseSerializer(many=True)},
+    )
+    def get(self, request: Request) -> Response:
+        return Response(list_service_scenario_options(request=request))
+
+
 class ProviderTagOptionsView(APIView):
     """服务者资料标签配置查询接口。"""
 
@@ -107,6 +127,63 @@ class ProviderTagOptionsView(APIView):
     )
     def get(self, request: Request) -> Response:
         return Response(provider_tag_payloads())
+
+
+class ProviderServiceProjectSelectView(APIView):
+    """服务者选择平台服务项目接口。"""
+
+    authentication_classes: ClassVar[list[type[BaseAuthentication]]] = [BearerTokenAuthentication]
+    permission_classes: ClassVar[list[type[BasePermission]]] = [IsAuthenticated]
+
+    @extend_schema(
+        summary="选择平台服务项目",
+        request=ServiceProjectSelectRequestSerializer,
+        responses={200: ServiceResponseSerializer, 201: ServiceResponseSerializer},
+    )
+    def post(self, request: Request) -> Response:
+        serializer = ServiceProjectSelectRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        result = select_service_project(
+            user=request.user,
+            project_code=str(serializer.validated_data["project_code"]),
+            idempotency_key=request.headers.get("Idempotency-Key"),
+        )
+        return Response(
+            service_payload(result.service, request),
+            status=200 if result.reused else 201,
+        )
+
+
+class ProviderServiceProjectDeselectView(APIView):
+    """服务者取消平台服务项目选择接口。"""
+
+    authentication_classes: ClassVar[list[type[BaseAuthentication]]] = [BearerTokenAuthentication]
+    permission_classes: ClassVar[list[type[BasePermission]]] = [IsAuthenticated]
+
+    @extend_schema(
+        summary="取消平台服务项目选择",
+        parameters=[
+            OpenApiParameter(
+                "expected_version",
+                type=int,
+                required=True,
+                description="当前服务版本号，支持查询参数或请求体",
+            )
+        ],
+        responses={204: None},
+    )
+    def delete(self, request: Request, service_id: str) -> Response:
+        payload = dict(request.data)
+        if "expected_version" in request.query_params:
+            payload["expected_version"] = request.query_params["expected_version"]
+        serializer = ExpectedVersionSerializer(data=payload)
+        serializer.is_valid(raise_exception=True)
+        deselect_service_project(
+            user=request.user,
+            service_id=service_id,
+            expected_version=serializer.validated_data["expected_version"],
+        )
+        return Response(status=204)
 
 
 class ProviderServiceListCreateView(APIView):

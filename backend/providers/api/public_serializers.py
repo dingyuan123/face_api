@@ -27,6 +27,20 @@ class ProviderPublicSummarySerializer(serializers.Serializer):
     signature = serializers.CharField(help_text="服务者签名")
     introduction = serializers.CharField(help_text="服务者介绍")
     avatar_media = MediaAssetSummarySerializer(allow_null=True, help_text="头像媒体")
+    wechat_id = serializers.CharField(
+        allow_null=True,
+        help_text="微信号；仅服务者本人查询时返回，不向普通访客返回",
+    )
+    wechat_qr_media = MediaAssetSummarySerializer(
+        allow_null=True,
+        help_text="微信二维码媒体；仅服务者本人查询时返回",
+    )
+    wechat_contact_configured = serializers.BooleanField(
+        help_text="是否已填写微信联系方式；仅服务者本人查询时返回真实状态",
+    )
+    wechat_qr_configured = serializers.BooleanField(
+        help_text="是否已上传微信二维码；仅服务者本人查询时返回真实状态",
+    )
 
 
 class ProviderPublicResponseSerializer(serializers.Serializer):

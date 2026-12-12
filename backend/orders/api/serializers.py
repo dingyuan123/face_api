@@ -27,8 +27,8 @@ class OrderCreateRequestSerializer(serializers.Serializer):
     duration_minutes = serializers.IntegerField(
         required=False,
         allow_null=True,
-        min_value=60,
-        help_text="新版预约时长，单位分钟，必须是 60 分钟倍数",
+        min_value=1,
+        help_text="新版预约时长，单位分钟，按服务标准时长折算计价",
     )
     note = serializers.CharField(
         required=False, allow_blank=True, default="", help_text="用户预约备注"
@@ -70,8 +70,8 @@ class OrderQuoteRequestSerializer(serializers.Serializer):
     duration_minutes = serializers.IntegerField(
         required=False,
         allow_null=True,
-        min_value=60,
-        help_text="新版预约时长，单位分钟，必须是 60 分钟倍数",
+        min_value=1,
+        help_text="新版预约时长，单位分钟，按服务标准时长折算计价",
     )
     location_selection_token = serializers.CharField(
         required=False,
@@ -107,7 +107,7 @@ class OrderQuoteLineSerializer(serializers.Serializer):
 
     type = serializers.CharField(help_text="明细类型，例如 SERVICE、DISCOUNT、FEE")
     name = serializers.CharField(help_text="明细展示名称")
-    quantity = serializers.IntegerField(help_text="计价数量")
+    quantity = serializers.FloatField(help_text="按服务标准时长折算的计价数量")
     unit_amount_minor = serializers.IntegerField(help_text="单价，单位为币种最小单位")
     amount_minor = serializers.IntegerField(help_text="明细金额，单位为币种最小单位")
 
@@ -141,10 +141,11 @@ class OrderCouponResponseSerializer(serializers.Serializer):
 class OrderQuoteResponseSerializer(serializers.Serializer):
     """下单前金额试算响应。"""
 
-    pricing_unit = serializers.CharField(help_text="计价单位，当前固定为 HOUR")
+    pricing_unit = serializers.CharField(help_text="计价单位，SERVICE_UNIT 按服务标准时长折算")
     currency = serializers.CharField(help_text="币种")
-    hourly_amount_minor = serializers.IntegerField(help_text="服务每小时价格，单位为币种最小单位")
-    booking_unit_count = serializers.IntegerField(help_text="预约小时数量")
+    unit_amount_minor = serializers.IntegerField(help_text="服务标准时长价格，单位为币种最小单位")
+    hourly_amount_minor = serializers.IntegerField(help_text="兼容旧客户端的服务标准时长价格别名")
+    booking_unit_count = serializers.FloatField(help_text="按服务标准时长折算的预约数量")
     original_amount_minor = serializers.IntegerField(help_text="优惠前服务原价，单位为币种最小单位")
     discount_amount_minor = serializers.IntegerField(
         help_text="优惠总额，由服务端按优惠券规则计算，单位为币种最小单位"
@@ -180,7 +181,7 @@ class OrderPriceSerializer(serializers.Serializer):
 
     currency = serializers.CharField(help_text="币种")
     original_amount_minor = serializers.IntegerField(
-        help_text="按小时计算的优惠前服务原价，单位为分"
+        help_text="按服务标准时长折算的优惠前服务原价，单位为分"
     )
     discount_amount_minor = serializers.IntegerField(help_text="折扣金额，单位为分")
     platform_fee_amount_minor = serializers.IntegerField(help_text="平台服务费，单位为分")
@@ -200,8 +201,8 @@ class OrderServiceResponseSerializer(serializers.Serializer):
     title = serializers.CharField(help_text="服务名称")
     category_code = serializers.CharField(help_text="服务类目代码")
     category = ServiceCategoryResponseSerializer(help_text="服务类目代码和中文展示信息")
-    pricing_unit = serializers.CharField(help_text="计价单位，当前固定为 HOUR")
-    price = MoneySerializer(help_text="服务每小时价格")
+    pricing_unit = serializers.CharField(help_text="计价单位，SERVICE_UNIT 按服务标准时长折算")
+    price = MoneySerializer(help_text="服务标准时长价格")
     price_display = serializers.CharField(help_text="只读每小时价格展示字符串")
     duration_minutes = serializers.IntegerField(help_text="服务时长，单位为分钟")
     introduction = serializers.CharField(help_text="服务介绍")

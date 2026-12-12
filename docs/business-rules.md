@@ -570,3 +570,44 @@
 - `[DESIGN][2026-12-03]` 用户和服务者共享 `gender/age/height_cm/occupation`；新用户资料和新服务者申请必须填写，历史已注册资料允许为空。
 - `[DESIGN]` 身高使用厘米，范围 100 到 250；职业最多 50 个字符；年龄继续为 18 到 40。
 - `[DESIGN]` 服务者入驻审核通过后，将申请中的性别、年龄、身高和职业初始化到共享资料；首页卡片和公开服务者页返回这些字段。
+
+## 27. 信息匹配金和接单过期
+
+- `[DESIGN][2026-12-08]` 信息匹配金由平台统一配置、统一收费，全部归平台，不计入服务者收入或提现。
+- `[DESIGN]` 支付成功后创建用户与服务者的长期联系会话，无需预约订单即可继续沟通；后续订单复用该会话，并在会话内幂等写入包含微信号/二维码的联系方式系统消息。
+- `[DESIGN]` 前端通过 `GET /api/v1/contact-unlocks/status/{provider_public_id}/` 或公开资料 `viewer_state.contact_unlocked/contact_conversation_id` 判断可直接聊天还是需要支付匹配金。
+- `[DESIGN]` 服务者入驻可填写微信 ID/二维码，联系方式加密保存，只有匹配金解锁成功后返回。
+- `[DESIGN]` `PENDING_ACCEPT` 订单超过 `ORDER_ACCEPT_TIMEOUT_MINUTES` 自动变为 `EXPIRED`，释放预约区间并写入订单事件；已完成、已取消、已退款、已过期订单不进入活跃订单列表。
+
+
+## 31. 服务者微信维护和平台服务项目
+
+- `[DESIGN][2026-12-09]` `PATCH /api/v1/provider-profile/me/` 支持维护 `wechat_id/wechat_qr_media_id`；微信号加密保存，公开资料仅对服务者本人返回编辑回显，对普通访客隐藏。
+- `[PRD][2026-12-09]` 服务内容由平台服务项目统一维护，服务者不能自行创建或修改服务名称、类目、价格、时长、介绍、封面、图集和标签。
+- `[DESIGN]` 管理端通过 `GET/POST /admin/v1/service-projects/`、`GET/PATCH /admin/v1/service-projects/{code}/` 创建和维护平台服务项目。
+- `[DESIGN]` 服务者通过 `POST /api/v1/provider-services/selections/` 选择平台服务项目，系统生成 `ProviderService` 供现有首页、下单、订单和评价逻辑使用。
+- `[DESIGN]` 服务者选择时保存 `source_project_code/source_project_version` 快照；平台后续修改项目内容不影响已生成服务和历史订单。
+- `[DESIGN]` 服务者只能对选择结果执行上架、下架和取消选择；取消选择保留历史服务和订单快照。
+- `[DESIGN]` 下单继续使用现有 `ProviderService` 价格、时长、预约时间区间和订单状态机，不新增订单语义。
+
+
+## 32. 聊天位置消息
+
+- `[DESIGN][2026-12-10]` 聊天新增一次性 `LOCATION` 消息，不支持实时位置共享、持续轨迹或位置提醒。
+- `[DESIGN]` 位置请求支持 `GCJ02/WGS84`，服务端将 `WGS84` 转换为 `GCJ02` 后保存；经纬度使用位置专用密钥加密。
+- `[DESIGN]` 只有会话参与人可以读取位置快照；会话列表只显示 `[位置]`，日志和错误详情不记录经纬度、地址或 POI 信息。
+- `[DESIGN]` 位置消息复用现有会话权限、消息序号、幂等、WebSocket 投递和撤回机制。
+
+
+## 33. 服务者入驻项目选择和服务初始化
+
+- `[PRD][2026-12-11]` 服务者入驻时必须选择至少一个平台服务项目，申请保存 `service_project_codes` 项目代码快照。
+- `[DESIGN]` 审核通过后根据项目快照自动生成 `ProviderService`，状态为 `APPROVED`，服务者可在工作台继续上架；服务内容、价格和时长来自平台项目。
+- `[DESIGN]` 入驻微信号和二维码在审核通过时同步到服务者资料；已存在资料时执行增量更新，服务者资料接口仅向本人返回编辑回显。
+
+
+## 34. 按服务标准时长计价
+
+- `[DESIGN][2026-12-11]` 新版时间区间预约不再要求时长必须是 60 分钟倍数，允许 30、45、60 等任意正分钟数，受系统最大预约时长限制。
+- `[DESIGN]` `ProviderService.price_amount_minor` 解释为服务标准 `duration_minutes` 的价格；预约原价按 `服务价格 × 预约时长 ÷ 服务标准时长` 折算，最小货币单位四舍五入。
+- `[DESIGN]` 报价和订单快照新增 `unit_amount_minor`，`hourly_amount_minor` 仅作为旧客户端兼容别名；`pricing_unit` 使用 `SERVICE_UNIT`。

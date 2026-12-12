@@ -61,6 +61,137 @@ class ProviderTag(models.Model):
         ordering: ClassVar[list[str]] = ["sort_order", "id"]
 
 
+class ServiceScenario(models.Model):
+    """平台维护的完整可售服务项目；服务者只能从平台项目中选择。"""
+
+    id = models.BigAutoField(primary_key=True, db_comment="平台服务项目自增主键")
+    code = models.CharField(max_length=32, unique=True, db_comment="平台服务项目稳定代码")
+    title = models.CharField(
+        max_length=30,
+        default="待配置服务项目",
+        db_comment="服务项目名称，最多 30 个字符",
+    )
+    category = models.ForeignKey(
+        ServiceCategory,
+        to_field="code",
+        db_column="category_code",
+        on_delete=models.PROTECT,
+        related_name="service_projects",
+        default="OTHER",
+        db_comment="服务项目类目配置；类目被引用时禁止直接删除",
+    )
+    currency = models.CharField(max_length=3, default="CNY", db_comment="服务项目价格币种代码")
+    price_amount_minor = models.PositiveBigIntegerField(
+        default=6800,
+        db_comment="服务项目标准时长价格，单位为币种最小单位，CNY 为分",
+    )
+    duration_minutes = models.PositiveIntegerField(
+        default=30,
+        db_comment="服务项目标准时长，单位为分钟",
+    )
+    introduction = models.TextField(
+        default="待补充服务项目介绍",
+        db_comment="服务项目介绍，不能为空",
+    )
+    cover_media_id = models.CharField(
+        max_length=128,
+        default="",
+        db_comment="服务项目封面媒体 UUID",
+    )
+    location_type = models.CharField(
+        max_length=32,
+        default="PUBLIC_PLACE",
+        db_comment="服务项目地点类型；当前仅支持公共场所",
+    )
+    is_active = models.BooleanField(default=True, db_comment="服务项目是否允许服务者选择")
+    version = models.PositiveIntegerField(default=1, db_comment="服务项目配置乐观锁版本号")
+    created_at = models.DateTimeField(auto_now_add=True, db_comment="服务项目创建时间")
+    updated_at = models.DateTimeField(auto_now=True, db_comment="服务项目最近更新时间")
+
+    class Meta:
+        db_table = "service_scenarios"
+        db_table_comment = "平台可售服务项目配置表"
+        ordering: ClassVar[list[str]] = ["id"]
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.CheckConstraint(
+                condition=models.Q(price_amount_minor__gt=0),
+                name="check_service_project_price_positive",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(duration_minutes__gt=0),
+                name="check_service_project_duration_positive",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"ServiceScenario({self.code})"
+
+
+class ServiceProjectGalleryMedia(models.Model):
+    """平台服务项目图集媒体有序关联表。"""
+
+    id = models.BigAutoField(primary_key=True, db_comment="服务项目图集关联自增主键")
+    project = models.ForeignKey(
+        ServiceScenario,
+        on_delete=models.CASCADE,
+        related_name="gallery_links",
+        db_comment="所属平台服务项目",
+    )
+    media_id = models.CharField(max_length=128, db_comment="服务项目图集媒体 UUID")
+    position = models.PositiveSmallIntegerField(default=0, db_comment="图集展示顺序")
+    created_at = models.DateTimeField(auto_now_add=True, db_comment="图集关联创建时间")
+
+    class Meta:
+        db_table = "service_project_media"
+        db_table_comment = "平台服务项目图集媒体关联表"
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.UniqueConstraint(
+                fields=["project", "media_id"],
+                name="uniq_service_project_media",
+            ),
+            models.UniqueConstraint(
+                fields=["project", "position"],
+                name="uniq_service_project_media_position",
+            ),
+        ]
+
+
+class ServiceProjectTag(models.Model):
+    """平台服务项目与服务标签有序关联表。"""
+
+    id = models.BigAutoField(primary_key=True, db_comment="服务项目标签关联自增主键")
+    project = models.ForeignKey(
+        ServiceScenario,
+        on_delete=models.CASCADE,
+        related_name="tag_links",
+        db_comment="所属平台服务项目",
+    )
+    tag = models.ForeignKey(
+        ServiceTag,
+        to_field="code",
+        db_column="tag_code",
+        on_delete=models.PROTECT,
+        related_name="project_links",
+        db_comment="被引用的服务标签；标签被引用时禁止直接删除",
+    )
+    position = models.PositiveSmallIntegerField(default=0, db_comment="服务标签展示顺序")
+    created_at = models.DateTimeField(auto_now_add=True, db_comment="服务标签关联创建时间")
+
+    class Meta:
+        db_table = "service_project_tags"
+        db_table_comment = "平台服务项目与服务标签关联表"
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.UniqueConstraint(
+                fields=["project", "tag"],
+                name="uniq_service_project_tag",
+            ),
+            models.UniqueConstraint(
+                fields=["project", "position"],
+                name="uniq_service_project_tag_position",
+            ),
+        ]
+
+
 class ProviderService(models.Model):
     """服务者创建的可售服务主表。"""
 
@@ -96,11 +227,34 @@ class ProviderService(models.Model):
     title = models.CharField(max_length=30, db_comment="服务名称，最多 30 个字符")
     currency = models.CharField(max_length=3, default="CNY", db_comment="服务价格币种代码")
     price_amount_minor = models.PositiveBigIntegerField(
-        db_comment="服务每小时价格，单位为币种最小单位，CNY 为分"
+        db_comment="服务标准时长价格，单位为币种最小单位，CNY 为分"
     )
     duration_minutes = models.PositiveIntegerField(db_comment="服务时长，单位为分钟")
     introduction = models.TextField(db_comment="服务介绍，不能为空")
     cover_media_id = models.CharField(max_length=128, db_comment="服务封面媒体 UUID")
+    source_project = models.ForeignKey(
+        ServiceScenario,
+        to_field="code",
+        db_column="source_project_code",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="provider_services",
+        db_comment="平台服务项目来源；为空表示存量服务者自建服务",
+    )
+    source_project_version = models.PositiveIntegerField(
+        default=0,
+        db_comment="选择平台服务项目时复制的项目配置版本号",
+    )
+    source_type = models.CharField(
+        max_length=32,
+        default="LEGACY",
+        choices=[
+            ("PLATFORM_PROJECT", "平台服务项目"),
+            ("LEGACY", "存量自建服务"),
+        ],
+        db_comment="服务来源类型：平台项目选择或存量自建服务",
+    )
     location_type = models.CharField(
         max_length=32,
         default="PUBLIC_PLACE",
@@ -145,6 +299,14 @@ class ProviderService(models.Model):
             models.UniqueConstraint(
                 fields=["provider_user", "idempotency_key"],
                 name="uniq_provider_service_user_idempotency",
+            ),
+            models.UniqueConstraint(
+                fields=["provider_user", "source_project"],
+                condition=models.Q(
+                    source_project__isnull=False,
+                    deleted_at__isnull=True,
+                ),
+                name="uniq_provider_service_active_project",
             ),
             models.CheckConstraint(
                 condition=models.Q(price_amount_minor__gt=0),

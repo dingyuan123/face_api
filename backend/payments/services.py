@@ -99,16 +99,20 @@ def charge_wallet_for_order(
             _account, _ = debit_wallet(
                 user=user,
                 amount_minor=amount_minor,
-                transaction_type=(
-                    WalletTransaction.TransactionType.ORDER_PAYMENT
-                    if business_type == Payment.BusinessType.ORDER
-                    else WalletTransaction.TransactionType.MEMBERSHIP_PURCHASE
-                ),
-                business_type=(
-                    "ORDER_PAYMENT"
-                    if business_type == Payment.BusinessType.ORDER
-                    else "MEMBERSHIP_PURCHASE"
-                ),
+                transaction_type={
+                    Payment.BusinessType.ORDER: WalletTransaction.TransactionType.ORDER_PAYMENT,
+                    Payment.BusinessType.MEMBERSHIP_PURCHASE: (
+                        WalletTransaction.TransactionType.MEMBERSHIP_PURCHASE
+                    ),
+                    Payment.BusinessType.CONTACT_UNLOCK: (
+                        WalletTransaction.TransactionType.CONTACT_UNLOCK
+                    ),
+                }[business_type],
+                business_type={
+                    Payment.BusinessType.ORDER: "ORDER_PAYMENT",
+                    Payment.BusinessType.MEMBERSHIP_PURCHASE: "MEMBERSHIP_PURCHASE",
+                    Payment.BusinessType.CONTACT_UNLOCK: "CONTACT_UNLOCK",
+                }[business_type],
                 business_no=effective_business_no,
                 idempotency_key=normalized_key,
                 request_fingerprint=fingerprint,
@@ -335,6 +339,12 @@ def handle_payment_notification(
             from backend.memberships.services import confirm_membership_payment
 
             confirm_membership_payment(payment=payment)
+        elif payment.business_type == Payment.BusinessType.CONTACT_UNLOCK:
+            from backend.messaging.contact_unlock_services import (
+                confirm_contact_unlock_payment,
+            )
+
+            confirm_contact_unlock_payment(payment=payment)
         else:
             from backend.orders.services import confirm_order_payment
 

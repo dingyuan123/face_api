@@ -10,11 +10,13 @@ from django.http import HttpRequest
 from backend.accounts.models import User
 from backend.catalog.models import ProviderService
 from backend.catalog.services import service_payload
+from backend.common.crypto import decrypt_text
 from backend.common.errors import ERROR_MESSAGES, ErrorCode
 from backend.common.exceptions import ApiError
 from backend.content.models import Moment
 from backend.content.services import moment_payload
 from backend.media.services import get_media_payloads
+from backend.messaging.models import ContactUnlock
 from backend.providers.analytics import record_provider_event
 from backend.providers.models import ProviderProfile
 from backend.providers.profile_services import (
@@ -127,6 +129,18 @@ def provider_public_payload(
         target_id=profile.user.public_id,
     ).count()
     rating_stat = ProviderRatingStat.objects.filter(provider_user=profile.user).first()
+    contact_unlock = (
+        ContactUnlock.objects.select_related("conversation")
+        .filter(
+            user=viewer,
+            provider_user=profile.user,
+            status=ContactUnlock.Status.UNLOCKED,
+        )
+        .order_by("-updated_at", "-id")
+        .first()
+        if viewer is not None
+        else None
+    )
     record_provider_event(
         provider_user_id=profile.user_id,
         event_type="PROFILE_VIEW",
@@ -136,6 +150,28 @@ def provider_public_payload(
         "provider": {
             "public_id": str(profile.user.public_id),
             "nickname": profile.nickname,
+            "wechat_id": (
+                decrypt_text(profile.wechat_id_encrypted)
+                if viewer is not None
+                and viewer.id == profile.user_id
+                and profile.wechat_id_encrypted
+                else None
+            ),
+            "wechat_qr_media": (
+                get_media_payloads([profile.wechat_qr_media_id], request)[0]
+                if viewer is not None
+                and viewer.id == profile.user_id
+                and profile.wechat_qr_media_id
+                else None
+            ),
+            "wechat_contact_configured": bool(
+                viewer is not None
+                and viewer.id == profile.user_id
+                and (profile.wechat_id_encrypted or profile.wechat_qr_media_id)
+            ),
+            "wechat_qr_configured": bool(
+                viewer is not None and viewer.id == profile.user_id and profile.wechat_qr_media_id
+            ),
             "gender": user_profile.gender if user_profile else None,
             "age": user_profile.age if user_profile else None,
             "height_cm": user_profile.height_cm if user_profile else None,
@@ -167,5 +203,11 @@ def provider_public_payload(
                 target_type=Favorite.TargetType.PROVIDER,
                 target_id=profile.user.public_id,
             ).exists(),
+            "contact_unlocked": contact_unlock is not None,
+            "contact_conversation_id": (
+                str(contact_unlock.conversation.public_id)
+                if contact_unlock and contact_unlock.conversation_id
+                else None
+            ),
         },
     }

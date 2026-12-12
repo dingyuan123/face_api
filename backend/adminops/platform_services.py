@@ -154,10 +154,26 @@ SETTING_TYPES = {
     "REFERRAL_REWARD_RATE_BPS": int,
     "REFERRAL_REWARD_DELAY_DAYS": int,
     "REVIEW_WINDOW_DAYS": int,
+    "CONTACT_UNLOCK_ENABLED": bool,
+    "CONTACT_UNLOCK_AMOUNT_MINOR": int,
+    "CONTACT_UNLOCK_TITLE": str,
+    "CONTACT_UNLOCK_DESCRIPTION": str,
+    "CONTACT_UNLOCK_NOTE": str,
+    "CONTACT_UNLOCK_SUCCESS_TEXT": str,
+    "ORDER_ACCEPT_TIMEOUT_MINUTES": int,
     "HOME_FEED_GUEST_LIMIT": int,
     "HOME_FEED_AUTHENTICATED_LIMIT": int,
     "MOMENT_REVIEW_MODE": str,
 }
+
+
+def get_setting_value(key: str, default: Any = None) -> Any:
+    """读取管理员维护的系统配置，未配置时回退到环境默认值。"""
+
+    if key not in SETTING_TYPES:
+        return default
+    record = SystemSetting.objects.filter(key=key).first()
+    return record.value if record else getattr(settings, key, default)
 
 
 def get_basic_settings() -> dict[str, Any]:
@@ -400,6 +416,100 @@ def update_city_setting(*, operator, code: str, payload: dict[str, Any]) -> dict
             "is_active": item.is_active,
             "version": item.version,
         }
+
+
+def list_service_scenario_settings(request=None) -> list[dict[str, Any]]:
+    """返回平台服务项目配置。"""
+
+    from backend.catalog.services import list_service_scenario_options
+
+    return list_service_scenario_options(active_only=False, request=request)
+
+
+def create_service_scenario_setting(
+    *, operator, payload: dict[str, Any], request=None
+) -> dict[str, Any]:
+    """创建平台服务项目配置并记录管理审计。"""
+
+    from backend.catalog.services import create_service_project, service_scenario_payload
+
+    item = create_service_project(user=operator, payload=payload)
+    result = service_scenario_payload(item, request=request)
+    write_admin_operation(
+        operator=operator,
+        action="SERVICE_PROJECT_CREATE",
+        target_type="SERVICE_PROJECT",
+        target_id=item.code,
+        after_state=result,
+    )
+    return result
+
+
+def set_service_scenario_active(
+    *,
+    operator,
+    code: str,
+    expected_version: int,
+    is_active: bool,
+    request=None,
+) -> dict[str, Any]:
+    """启用或停用平台服务项目并记录管理审计。"""
+
+    from backend.catalog.services import (
+        service_scenario_payload,
+        set_service_project_active,
+    )
+
+    item = set_service_project_active(
+        project_code=code,
+        expected_version=expected_version,
+        is_active=is_active,
+    )
+    result = service_scenario_payload(item, request=request)
+    write_admin_operation(
+        operator=operator,
+        action="SERVICE_PROJECT_UPDATE",
+        target_type="SERVICE_PROJECT",
+        target_id=code,
+        after_state=result,
+    )
+    return result
+
+
+def update_service_scenario_setting(
+    *,
+    operator,
+    code: str,
+    payload: dict[str, Any],
+    request=None,
+) -> dict[str, Any]:
+    """修改平台服务项目内容或启停状态。"""
+
+    from backend.catalog.services import (
+        service_scenario_payload,
+        update_service_project,
+    )
+
+    before = next(
+        (item for item in list_service_scenario_settings() if item["code"] == code),
+        None,
+    )
+    item = update_service_project(
+        user=operator,
+        project_code=code,
+        payload=payload,
+        expected_version=int(payload.get("expected_version", 0)),
+    )
+    result = service_scenario_payload(item, request=request)
+    write_admin_operation(
+        operator=operator,
+        action="SERVICE_PROJECT_UPDATE",
+        target_type="SERVICE_PROJECT",
+        target_id=code,
+        before_state=before,
+        after_state=result,
+    )
+    return result
 
 
 def list_service_category_settings() -> list[dict[str, Any]]:

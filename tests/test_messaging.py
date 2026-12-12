@@ -10,6 +10,7 @@ from asgiref.sync import async_to_sync
 from channels.testing import WebsocketCommunicator
 from django.db import IntegrityError, transaction
 from django.test import override_settings
+from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -18,12 +19,14 @@ from backend.accounts.services import _token_raw, hash_token
 from backend.common.errors import ErrorCode
 from backend.common.exceptions import ApiError
 from backend.config.asgi import application
+from backend.integrations.geo.coordinates import wgs84_to_gcj02
 from backend.media.models import MediaAsset
 from backend.messaging.models import (
     Conversation,
     ConversationMember,
     ConversationOrderLink,
     Message,
+    MessageLocation,
 )
 from backend.messaging.services import (
     consume_connection_ticket,
@@ -333,6 +336,134 @@ def test_conversation_pair_key_enforces_database_uniqueness() -> None:
             order=second_order,
             pair_key=conversation.pair_key,
         )
+
+
+def test_location_message_encrypts_coordinates_and_uses_safe_preview() -> None:
+    """位置消息保存加密坐标，历史和会话列表只安全展示位置预览。"""
+
+    customer, _provider, order = create_chat_order()
+    conversation = get_or_create_order_conversation(user=customer, order_no=str(order.order_no))
+    conversation_id = str(conversation["conversation_id"])
+    created = create_message(
+        user=customer,
+        conversation_id=conversation_id,
+        message_type="LOCATION",
+        content="",
+        client_message_id="location-001",
+        location={
+            "latitude": 30.6574,
+            "longitude": 104.0658,
+            "coordinate_system": "WGS84",
+            "accuracy_m": 8.5,
+            "address": "四川省成都市测试地址",
+            "province": "四川省",
+            "city": "成都市",
+            "district": "武侯区",
+            "poi_id": "POI-001",
+            "poi_name": "测试地点",
+        },
+    )
+    repeated = create_message(
+        user=customer,
+        conversation_id=conversation_id,
+        message_type="LOCATION",
+        content="",
+        client_message_id="location-001",
+        location={
+            "latitude": 30.6574,
+            "longitude": 104.0658,
+            "coordinate_system": "WGS84",
+            "accuracy_m": 8.5,
+            "address": "四川省成都市测试地址",
+            "province": "四川省",
+            "city": "成都市",
+            "district": "武侯区",
+            "poi_id": "POI-001",
+            "poi_name": "测试地点",
+        },
+    )
+    history = list_messages(user=customer, conversation_id=conversation_id)
+    conversation_list = list_conversations(user=customer)
+    saved = MessageLocation.objects.get(message__message_no=created["message"]["message_no"])
+    expected_latitude, expected_longitude = wgs84_to_gcj02(30.6574, 104.0658)
+
+    assert created["message"]["message_type"] == "LOCATION"
+    assert created["message"]["preview_text"] == "[位置]"
+    assert created["message"]["location"]["latitude"] == pytest.approx(expected_latitude, abs=1e-8)
+    assert created["message"]["location"]["longitude"] == pytest.approx(
+        expected_longitude, abs=1e-8
+    )
+    assert created["message"]["location"]["coordinate_system"] == "GCJ02"
+    assert repeated["ack"]["reused"] is True
+    assert history["items"][0]["location"]["poi_name"] == "测试地点"
+    assert conversation_list["items"][0]["last_message_preview"] == "[位置]"
+    assert (
+        Message.objects.filter(
+            conversation__public_id=conversation_id,
+            client_message_id="location-001",
+        ).count()
+        == 1
+    )
+    assert saved.latitude_encrypted != "30.6574"
+    assert saved.longitude_encrypted != "104.0658"
+
+
+def test_location_message_accepts_project_display_datetime_format() -> None:
+    """位置消息兼容项目展示格式 YYYY-MM-DD HH:mm:ss，避免前端日期格式误报。"""
+
+    customer, _provider, order = create_chat_order()
+    conversation = get_or_create_order_conversation(user=customer, order_no=str(order.order_no))
+    response = api_client().post(
+        reverse("v1:conversation-messages", args=[conversation["conversation_id"]]),
+        {
+            "message_type": "LOCATION",
+            "client_message_id": "location-date-001",
+            "location": {
+                "latitude": 30.6574,
+                "longitude": 104.0658,
+                "coordinate_system": "GCJ02",
+                "captured_at": "2026-12-10 10:00:00",
+            },
+        },
+        format="json",
+        **auth_headers(customer),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["data"]["message"]["location"]["captured_at"]
+
+
+def test_location_message_rejects_invalid_coordinates_and_payload() -> None:
+    """位置消息必须校验经纬度、坐标系和非位置消息冲突。"""
+
+    customer, _provider, order = create_chat_order()
+    conversation = get_or_create_order_conversation(user=customer, order_no=str(order.order_no))
+    conversation_id = str(conversation["conversation_id"])
+
+    with pytest.raises(ApiError) as invalid_latitude:
+        create_message(
+            user=customer,
+            conversation_id=conversation_id,
+            message_type="LOCATION",
+            content="",
+            client_message_id="location-invalid-1",
+            location={
+                "latitude": 120,
+                "longitude": 104,
+                "coordinate_system": "GCJ02",
+            },
+        )
+    with pytest.raises(ApiError) as missing_location:
+        create_message(
+            user=customer,
+            conversation_id=conversation_id,
+            message_type="LOCATION",
+            content="",
+            client_message_id="location-invalid-2",
+        )
+
+    assert invalid_latitude.value.machine_code == ErrorCode.MESSAGING_INVALID
+    assert missing_location.value.machine_code == ErrorCode.MESSAGING_INVALID
 
 
 def test_chat_image_requires_owned_chat_media() -> None:

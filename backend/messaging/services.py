@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import secrets
 import uuid
 from datetime import datetime, timedelta
@@ -19,9 +20,14 @@ from django.utils import timezone
 
 from backend.accounts.models import User
 from backend.common.context import current_trace_id
+from backend.common.crypto import (
+    decrypt_location_text,
+    encrypt_location_text,
+)
 from backend.common.display import enum_label
 from backend.common.errors import ERROR_MESSAGES, ErrorCode
 from backend.common.exceptions import ApiError
+from backend.integrations.geo.coordinates import wgs84_to_gcj02
 from backend.media.models import MediaAsset
 from backend.media.services import (
     get_available_media_for_purposes,
@@ -29,11 +35,13 @@ from backend.media.services import (
     mark_media_referenced,
 )
 from backend.messaging.models import (
+    ContactUnlock,
     Conversation,
     ConversationMember,
     ConversationOrderLink,
     Message,
     MessageDelivery,
+    MessageLocation,
     MessagingConnectionTicket,
 )
 from backend.orders.models import Order
@@ -47,6 +55,7 @@ from backend.profiles.models import UserProfile
 from backend.providers.profile_services import get_provider_avatar_media_id
 
 ORDER_PAID_SYSTEM_MESSAGE = "订单支付成功，现在可以联系对方沟通服务安排。"
+CONTACT_UNLOCK_SYSTEM_MESSAGE = "信息匹配金支付成功，已解锁服务者联系方式。"
 
 
 def _error(code: ErrorCode, message: str, *, status_code: int, details: Any = None) -> ApiError:
@@ -64,7 +73,13 @@ def _format_datetime(value: datetime | None) -> str | None:
     return display_value.strftime(settings.API_DATETIME_FORMAT)
 
 
-def _message_fingerprint(*, message_type: str, content: str, media_id: str | None) -> str:
+def _message_fingerprint(
+    *,
+    message_type: str,
+    content: str,
+    media_id: str | None,
+    location: dict[str, Any] | None = None,
+) -> str:
     """计算消息请求摘要，用于拒绝同幂等标识的不同消息内容。"""
 
     raw = json.dumps(
@@ -72,10 +87,12 @@ def _message_fingerprint(*, message_type: str, content: str, media_id: str | Non
             "message_type": message_type,
             "content": content,
             "media_id": media_id,
+            "location": location,
         },
         ensure_ascii=False,
         sort_keys=True,
         separators=(",", ":"),
+        default=str,
     )
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
@@ -174,6 +191,36 @@ def _member_role(conversation: Conversation, user: User) -> str:
     return member.role if member else ConversationMember.Role.CUSTOMER
 
 
+def _message_location_payload(location: MessageLocation) -> dict[str, Any]:
+    """返回聊天参与人可见的位置消息快照。"""
+
+    return {
+        "latitude": float(decrypt_location_text(location.latitude_encrypted)),
+        "longitude": float(decrypt_location_text(location.longitude_encrypted)),
+        "coordinate_system": location.coordinate_system,
+        "accuracy_m": location.accuracy_m,
+        "address": location.address,
+        "province": location.province,
+        "city": location.city,
+        "district": location.district,
+        "poi_id": location.poi_id,
+        "poi_name": location.poi_name,
+        "captured_at": _format_datetime(location.captured_at),
+    }
+
+
+def _message_preview_text(message: Message) -> str:
+    """生成会话列表安全预览，位置和图片不泄露正文详情。"""
+
+    if message.revoked_at is not None:
+        return "消息已撤回"
+    if message.message_type == Message.MessageType.LOCATION:
+        return "[位置]"
+    if message.message_type == Message.MessageType.IMAGE:
+        return "[图片]"
+    return message.content
+
+
 def _message_payload(
     message: Message,
     *,
@@ -183,6 +230,14 @@ def _message_payload(
 
     media_payloads = (
         get_media_payloads([str(message.media.public_id)], request) if message.media_id else []
+    )
+    location_snapshot = (
+        getattr(message, "location", None)
+        if message.message_type == Message.MessageType.LOCATION
+        else None
+    )
+    location_payload = (
+        _message_location_payload(location_snapshot) if location_snapshot is not None else None
     )
     return {
         "message_no": str(message.message_no),
@@ -197,7 +252,9 @@ def _message_payload(
         "message_type": message.message_type,
         "message_type_text": enum_label(Message.MessageType, message.message_type),
         "content": message.content,
+        "preview_text": _message_preview_text(message),
         "media": media_payloads[0] if media_payloads else None,
+        "location": location_payload,
         "client_message_id": message.client_message_id,
         "created_at": _format_datetime(message.created_at),
         "revoked_at": _format_datetime(message.revoked_at),
@@ -220,10 +277,16 @@ def _delivery_payload(
     }
 
 
+def _pair_key_for_users(customer_user_id: int, provider_user_id: int) -> str:
+    """生成预约用户与服务者稳定配对键。"""
+
+    return f"customer:{customer_user_id}:provider:{provider_user_id}"
+
+
 def _conversation_pair_key(order: Order) -> str:
     """生成预约用户与服务者稳定配对键，用于限制双方只保留一个共享会话。"""
 
-    return f"customer:{order.user_id}:provider:{order.provider_user_id}"
+    return _pair_key_for_users(order.user_id, order.provider_user_id)
 
 
 def _eligible_orders(order: Order) -> list[Order]:
@@ -350,6 +413,123 @@ def _find_or_create_shared_conversation(order: Order) -> Conversation:
             defaults={"conversation": canonical},
         )
     return canonical
+
+
+def ensure_contact_unlock_conversation(*, contact_unlock: ContactUnlock) -> Conversation:
+    """支付成功后创建或恢复无订单的长期联系会话。"""
+
+    pair_key = _pair_key_for_users(
+        contact_unlock.user_id,
+        contact_unlock.provider_user_id,
+    )
+    with transaction.atomic():
+        conversation = Conversation.objects.select_for_update().filter(pair_key=pair_key).first()
+        if conversation is None:
+            conversation = Conversation.objects.create(
+                conversation_type=Conversation.ConversationType.CONTACT_UNLOCK,
+                pair_key=pair_key,
+                status=Conversation.Status.OPEN,
+            )
+        for user_id, role in (
+            (contact_unlock.user_id, ConversationMember.Role.CUSTOMER),
+            (contact_unlock.provider_user_id, ConversationMember.Role.PROVIDER),
+        ):
+            member, _ = ConversationMember.objects.get_or_create(
+                conversation=conversation,
+                user_id=user_id,
+                defaults={"role": role},
+            )
+            if member.hidden_at is not None:
+                member.hidden_at = None
+                member.save(update_fields=["hidden_at"])
+        contact_unlock.conversation = conversation
+        contact_unlock.status = ContactUnlock.Status.UNLOCKED
+        contact_unlock.unlocked_at = timezone.now()
+        contact_unlock.save(update_fields=["conversation", "status", "unlocked_at", "updated_at"])
+    return conversation
+
+
+def ensure_contact_unlock_contact_message(
+    *,
+    contact_unlock: ContactUnlock,
+    wechat_id: str,
+    wechat_qr_media_id: str | None = None,
+) -> dict[str, Any]:
+    """支付成功后幂等写入联系方式系统消息，微信号仅在双方会话内展示。"""
+
+    content = CONTACT_UNLOCK_SYSTEM_MESSAGE
+    if wechat_id:
+        content = f"{content}微信号：{wechat_id}"
+    media_asset = None
+    if wechat_qr_media_id:
+        media_asset = MediaAsset.objects.filter(
+            public_id=wechat_qr_media_id,
+            owner_id=contact_unlock.provider_user_id,
+            purpose=MediaAsset.Purpose.CONTACT_QR,
+            status=MediaAsset.Status.AVAILABLE,
+        ).first()
+    request_fingerprint = _message_fingerprint(
+        message_type=Message.MessageType.SYSTEM,
+        content=content,
+        media_id=str(media_asset.public_id) if media_asset else None,
+    )
+    client_message_id = f"system:contact-unlock:{contact_unlock.unlock_no}"
+    with transaction.atomic():
+        locked_conversation = Conversation.objects.select_for_update().get(
+            pk=contact_unlock.conversation_id,
+        )
+        sequence = locked_conversation.next_sequence + 1
+        message, created = Message.objects.get_or_create(
+            conversation=locked_conversation,
+            sender=None,
+            client_message_id=client_message_id,
+            defaults={
+                "sender_role": Message.SenderRole.SYSTEM,
+                "message_type": Message.MessageType.SYSTEM,
+                "content": content,
+                "media": media_asset,
+                "request_fingerprint": request_fingerprint,
+                "sequence": sequence,
+            },
+        )
+        if not created and message.request_fingerprint != request_fingerprint:
+            raise _error(
+                ErrorCode.MESSAGING_IDEMPOTENCY_CONFLICT,
+                ERROR_MESSAGES[ErrorCode.MESSAGING_IDEMPOTENCY_CONFLICT],
+                status_code=409,
+            )
+        if created:
+            locked_conversation.next_sequence = sequence
+            locked_conversation.version += 1
+            locked_conversation.updated_at = timezone.now()
+            locked_conversation.save(update_fields=["next_sequence", "version", "updated_at"])
+            if media_asset:
+                mark_media_referenced([str(media_asset.public_id)])
+
+        event_id = uuid.uuid5(
+            uuid.NAMESPACE_URL,
+            f"jianmianliao:messaging:message:{message.message_no}:websocket.broadcast",
+        )
+        delivery, _ = MessageDelivery.objects.get_or_create(
+            event_id=event_id,
+            consumer_name="websocket.broadcast",
+            defaults={
+                "message": message,
+                "conversation": locked_conversation,
+                "event_type": "MESSAGE_CREATED",
+                "occurred_at": message.created_at,
+                "trace_id": current_trace_id(),
+            },
+        )
+
+    result = {
+        "message": _message_payload(message),
+        "reused": not created,
+        "delivery_event_id": str(delivery.event_id),
+    }
+    if created or delivery.status == MessageDelivery.Status.PENDING:
+        schedule_message_delivery(result)
+    return result
 
 
 def _ensure_members(
@@ -498,6 +678,20 @@ def get_or_create_provider_conversation(
         second_user_id=provider_user.id,
     )
     if order is None:
+        conversation = Conversation.objects.filter(
+            pair_key=_pair_key_for_users(user.id, provider_user.id),
+            conversation_type=Conversation.ConversationType.CONTACT_UNLOCK,
+            status=Conversation.Status.OPEN,
+        ).first()
+        if (
+            conversation is not None
+            and ConversationMember.objects.filter(
+                conversation=conversation,
+                user=user,
+                hidden_at__isnull=True,
+            ).exists()
+        ):
+            return conversation_detail(conversation=conversation, user=user, request=request)
         raise _error(
             ErrorCode.MESSAGING_NOT_FOUND,
             ERROR_MESSAGES[ErrorCode.MESSAGING_NOT_FOUND],
@@ -674,26 +868,32 @@ def conversation_detail(
         conversation=conversation,
         user=user,
     )
-    orders = _eligible_orders(conversation.order)
-    order = (
-        _latest_order_for_conversation(
-            conversation,
-            fallback_order=conversation.order,
+    if conversation.order_id is None:
+        orders = []
+        order = None
+        participant_users = [
+            item.user for item in conversation.members.select_related("user").all()
+        ]
+    else:
+        orders = _eligible_orders(conversation.order)
+        order = (
+            _latest_order_for_conversation(
+                conversation,
+                fallback_order=conversation.order,
+            )
+            or conversation.order
         )
-        or conversation.order
-    )
+        participant_users = [order.user, order.provider_user]
     latest_sequence = conversation.next_sequence
     unread_count = max(latest_sequence - member.last_read_sequence, 0)
     last_message = conversation.messages.order_by("-sequence").first()
     return {
         "conversation_id": str(conversation.public_id),
-        "order": _order_summary(order, request),
+        "conversation_type": conversation.conversation_type,
+        "order": _order_summary(order, request) if order else None,
         "orders": [_order_summary(item, request) for item in orders],
         "order_count": len(orders),
-        "participants": [
-            _user_summary(order.user, request),
-            _user_summary(order.provider_user, request),
-        ],
+        "participants": [_user_summary(item, request) for item in participant_users],
         "status": conversation.status,
         "status_text": enum_label(Conversation.Status, conversation.status),
         "can_send": conversation.status == Conversation.Status.OPEN,
@@ -702,6 +902,7 @@ def conversation_detail(
         "last_read_sequence": member.last_read_sequence,
         "unread_count": unread_count,
         "last_message": _message_payload(last_message, request=request) if last_message else None,
+        "last_message_preview": _message_preview_text(last_message) if last_message else "",
         "version": conversation.version,
         "created_at": conversation.created_at,
         "updated_at": conversation.updated_at,
@@ -784,7 +985,7 @@ def list_messages(
     if after_sequence is not None:
         messages = list(
             queryset.filter(sequence__gt=after_sequence)
-            .select_related("sender", "media")
+            .select_related("sender", "media", "location")
             .order_by("sequence")[: limit + 1]
         )
         has_more = len(messages) > limit
@@ -803,7 +1004,7 @@ def list_messages(
     )
     messages = list(
         queryset.filter(sequence__lt=cursor_sequence)
-        .select_related("sender", "media")
+        .select_related("sender", "media", "location")
         .order_by("-sequence")[: limit + 1]
     )
     has_more = len(messages) > limit
@@ -819,6 +1020,106 @@ def list_messages(
     }
 
 
+def _normalize_message_location(payload: dict[str, Any] | None) -> dict[str, Any]:
+    """校验聊天位置快照，并统一转换、加密为 GCJ02 坐标。"""
+
+    if not isinstance(payload, dict):
+        raise _error(
+            ErrorCode.MESSAGING_INVALID,
+            ERROR_MESSAGES[ErrorCode.MESSAGING_INVALID],
+            status_code=400,
+            details={"location": "位置消息必须提供位置快照"},
+        )
+    try:
+        latitude = float(payload.get("latitude"))
+        longitude = float(payload.get("longitude"))
+    except (TypeError, ValueError):
+        raise _error(
+            ErrorCode.MESSAGING_INVALID,
+            ERROR_MESSAGES[ErrorCode.MESSAGING_INVALID],
+            status_code=400,
+            details={"location": "经纬度必须是数字"},
+        ) from None
+    if not math.isfinite(latitude) or not -90 <= latitude <= 90:
+        raise _error(
+            ErrorCode.MESSAGING_INVALID,
+            ERROR_MESSAGES[ErrorCode.MESSAGING_INVALID],
+            status_code=400,
+            details={"latitude": "纬度必须在 -90 到 90 之间"},
+        )
+    if not math.isfinite(longitude) or not -180 <= longitude <= 180:
+        raise _error(
+            ErrorCode.MESSAGING_INVALID,
+            ERROR_MESSAGES[ErrorCode.MESSAGING_INVALID],
+            status_code=400,
+            details={"longitude": "经度必须在 -180 到 180 之间"},
+        )
+    coordinate_system = str(payload.get("coordinate_system", "GCJ02")).upper()
+    if coordinate_system not in {"GCJ02", "WGS84"}:
+        raise _error(
+            ErrorCode.MESSAGING_INVALID,
+            ERROR_MESSAGES[ErrorCode.MESSAGING_INVALID],
+            status_code=400,
+            details={"coordinate_system": "坐标系只支持 GCJ02 或 WGS84"},
+        )
+    accuracy_m = payload.get("accuracy_m")
+    if accuracy_m is not None:
+        try:
+            accuracy_m = float(accuracy_m)
+        except (TypeError, ValueError):
+            raise _error(
+                ErrorCode.MESSAGING_INVALID,
+                ERROR_MESSAGES[ErrorCode.MESSAGING_INVALID],
+                status_code=400,
+                details={"accuracy_m": "定位精度必须是数字"},
+            ) from None
+        if not math.isfinite(accuracy_m) or not 0 <= accuracy_m <= 10_000:
+            raise _error(
+                ErrorCode.MESSAGING_INVALID,
+                ERROR_MESSAGES[ErrorCode.MESSAGING_INVALID],
+                status_code=400,
+                details={"accuracy_m": "定位精度必须在 0 到 10000 米之间"},
+            )
+    normalized_text = {
+        "address": str(payload.get("address", "") or "").strip(),
+        "province": str(payload.get("province", "") or "").strip(),
+        "city": str(payload.get("city", "") or "").strip(),
+        "district": str(payload.get("district", "") or "").strip(),
+        "poi_id": str(payload.get("poi_id", "") or "").strip(),
+        "poi_name": str(payload.get("poi_name", "") or "").strip(),
+    }
+    limits = {
+        "address": 255,
+        "province": 100,
+        "city": 100,
+        "district": 100,
+        "poi_id": 128,
+        "poi_name": 128,
+    }
+    for field_name, value in normalized_text.items():
+        if len(value) > limits[field_name]:
+            raise _error(
+                ErrorCode.MESSAGING_INVALID,
+                ERROR_MESSAGES[ErrorCode.MESSAGING_INVALID],
+                status_code=400,
+                details={field_name: f"长度不能超过 {limits[field_name]} 个字符"},
+            )
+    captured_at = payload.get("captured_at")
+    gcj_latitude, gcj_longitude = (
+        wgs84_to_gcj02(latitude, longitude)
+        if coordinate_system == "WGS84"
+        else (latitude, longitude)
+    )
+    return {
+        "latitude": round(gcj_latitude, 10),
+        "longitude": round(gcj_longitude, 10),
+        "coordinate_system": "GCJ02",
+        "accuracy_m": accuracy_m,
+        "captured_at": captured_at,
+        **normalized_text,
+    }
+
+
 def create_message(
     *,
     user: User,
@@ -827,6 +1128,7 @@ def create_message(
     content: str,
     client_message_id: str,
     media_id: str | None = None,
+    location: dict[str, Any] | None = None,
     request: HttpRequest | None = None,
 ) -> dict[str, Any]:
     """幂等创建聊天消息并在事务内分配严格递增序号。"""
@@ -834,12 +1136,30 @@ def create_message(
     member = _get_membership(conversation_id=conversation_id, user=user)
     conversation = member.conversation
     content = content.strip()
-    if message_type not in {Message.MessageType.TEXT, Message.MessageType.IMAGE}:
+    if message_type not in {
+        Message.MessageType.TEXT,
+        Message.MessageType.IMAGE,
+        Message.MessageType.LOCATION,
+    }:
         raise _error(
             ErrorCode.MESSAGING_INVALID,
             ERROR_MESSAGES[ErrorCode.MESSAGING_INVALID],
             status_code=400,
-            details={"message_type": "只支持 TEXT 或 IMAGE"},
+            details={"message_type": "只支持 TEXT、IMAGE 或 LOCATION"},
+        )
+    normalized_location = (
+        _normalize_message_location(location)
+        if message_type == Message.MessageType.LOCATION
+        else None
+    )
+    if message_type == Message.MessageType.LOCATION:
+        content = ""
+    elif location is not None:
+        raise _error(
+            ErrorCode.MESSAGING_INVALID,
+            ERROR_MESSAGES[ErrorCode.MESSAGING_INVALID],
+            status_code=400,
+            details={"location": "只有位置消息可以携带位置快照"},
         )
     if not client_message_id or len(client_message_id) > 64:
         raise _error(
@@ -888,12 +1208,13 @@ def create_message(
             ErrorCode.MESSAGING_INVALID,
             ERROR_MESSAGES[ErrorCode.MESSAGING_INVALID],
             status_code=400,
-            details={"media_id": "文本消息不能携带图片媒体"},
+            details={"media_id": "文本或位置消息不能携带图片媒体"},
         )
     request_fingerprint = _message_fingerprint(
         message_type=message_type,
         content=content,
         media_id=media_id,
+        location=normalized_location,
     )
     with transaction.atomic():
         locked_conversation = Conversation.objects.select_for_update().get(pk=conversation.pk)
@@ -902,14 +1223,21 @@ def create_message(
             fallback_order=locked_conversation.order,
         )
         if latest_order is None:
-            raise _error(
-                ErrorCode.MESSAGING_STATE_INVALID,
-                ERROR_MESSAGES[ErrorCode.MESSAGING_STATE_INVALID],
-                status_code=409,
-                details={"status": Conversation.Status.CLOSED},
-            )
-        locked_order = Order.objects.select_for_update().get(pk=latest_order.pk)
-        _, target_status, _ = _conversation_state(locked_order, now=timezone.now())
+            if (
+                locked_conversation.conversation_type
+                != Conversation.ConversationType.CONTACT_UNLOCK
+                or locked_conversation.status != Conversation.Status.OPEN
+            ):
+                raise _error(
+                    ErrorCode.MESSAGING_STATE_INVALID,
+                    ERROR_MESSAGES[ErrorCode.MESSAGING_STATE_INVALID],
+                    status_code=409,
+                    details={"status": locked_conversation.status},
+                )
+            target_status = Conversation.Status.OPEN
+        else:
+            locked_order = Order.objects.select_for_update().get(pk=latest_order.pk)
+            _, target_status, _ = _conversation_state(locked_order, now=timezone.now())
         if target_status != Conversation.Status.OPEN:
             raise _error(
                 ErrorCode.MESSAGING_STATE_INVALID,
@@ -955,6 +1283,23 @@ def create_message(
             request_fingerprint=request_fingerprint,
             sequence=sequence,
         )
+        if normalized_location is not None:
+            MessageLocation.objects.create(
+                message=message,
+                latitude_encrypted=encrypt_location_text(f"{normalized_location['latitude']:.10f}"),
+                longitude_encrypted=encrypt_location_text(
+                    f"{normalized_location['longitude']:.10f}"
+                ),
+                coordinate_system=normalized_location["coordinate_system"],
+                accuracy_m=normalized_location["accuracy_m"],
+                address=normalized_location["address"],
+                province=normalized_location["province"],
+                city=normalized_location["city"],
+                district=normalized_location["district"],
+                poi_id=normalized_location["poi_id"],
+                poi_name=normalized_location["poi_name"],
+                captured_at=normalized_location["captured_at"] or timezone.now(),
+            )
         locked_conversation.next_sequence = sequence
         locked_conversation.version += 1
         locked_conversation.updated_at = timezone.now()
@@ -990,6 +1335,7 @@ def dispatch_message_delivery(
         delivery = MessageDelivery.objects.select_related(
             "message__sender",
             "message__media",
+            "message__location",
             "message__conversation",
             "conversation",
         ).get(event_id=event_id, consumer_name=consumer_name)

@@ -2,6 +2,12 @@
 
 from django.urls import path
 
+from backend.messaging.api.contact_unlock_views import (
+    ContactUnlockConfigView,
+    ContactUnlockDetailView,
+    ContactUnlockListCreateView,
+    ContactUnlockStatusView,
+)
 from backend.messaging.api.views import (
     ConversationHideView,
     ConversationListView,
@@ -14,6 +20,26 @@ from backend.messaging.api.views import (
 )
 
 urlpatterns = [
+    path(
+        "contact-unlocks/config/",
+        ContactUnlockConfigView.as_view(),
+        name="contact-unlock-config",
+    ),
+    path(
+        "contact-unlocks/",
+        ContactUnlockListCreateView.as_view(),
+        name="contact-unlock-list-create",
+    ),
+    path(
+        "contact-unlocks/<uuid:unlock_no>/",
+        ContactUnlockDetailView.as_view(),
+        name="contact-unlock-detail",
+    ),
+    path(
+        "contact-unlocks/status/<uuid:provider_public_id>/",
+        ContactUnlockStatusView.as_view(),
+        name="contact-unlock-status",
+    ),
     path(
         "orders/<uuid:order_no>/conversation/",
         OrderConversationView.as_view(),

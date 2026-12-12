@@ -9,12 +9,15 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models.functions import Lower
 from django.http import HttpRequest
+from django.utils import timezone
 
 from backend.accounts.models import User
 from backend.catalog.models import ProviderTag, ServiceCategory
+from backend.common.crypto import decrypt_text, encrypt_text
 from backend.common.errors import ERROR_MESSAGES, ErrorCode
 from backend.common.exceptions import ApiError
 from backend.media.services import (
+    CONTACT_QR,
     PROVIDER_APPLICATION_AVATAR,
     PROVIDER_APPLICATION_LIFE_PHOTO,
     PROVIDER_PROFILE_AVATAR,
@@ -129,6 +132,20 @@ def validate_provider_profile_payload(
                 f"{settings.PROVIDER_APPLICATION_INTRODUCTION_MAX_LENGTH} 之间",
             )
         normalized["introduction"] = introduction
+    if "wechat_id" in normalized:
+        wechat_id = str(normalized["wechat_id"] or "").strip()
+        if wechat_id and not 5 <= len(wechat_id) <= 64:
+            raise _invalid("wechat_id", "微信号必须为 5 到 64 个字符")
+        normalized["wechat_id"] = wechat_id
+    if "wechat_qr_media_id" in normalized:
+        wechat_qr_media_id = str(normalized["wechat_qr_media_id"] or "").strip()
+        if wechat_qr_media_id:
+            get_available_media_for_purposes(
+                user=user,
+                purposes={CONTACT_QR},
+                media_ids=[wechat_qr_media_id],
+            )
+        normalized["wechat_qr_media_id"] = wechat_qr_media_id
     if normalized.get("avatar_media_id"):
         get_available_media_for_purposes(
             user=user,
@@ -275,6 +292,8 @@ def initialize_provider_profile_from_application(
     avatar_media_id = application.avatar_media_id or (
         user_profile.avatar_media_id if user_profile else None
     )
+    wechat_id_encrypted = application.wechat_id_encrypted
+    wechat_qr_media_id = application.wechat_qr_media_id
     gender = application.gender or (user_profile.gender if user_profile else None)
     age = (
         application.age
@@ -297,15 +316,41 @@ def initialize_provider_profile_from_application(
         height_cm=height_cm,
         occupation=occupation,
     )
-    profile, _ = ProviderProfile.objects.get_or_create(
+    profile, created = ProviderProfile.objects.get_or_create(
         user=user,
         defaults={
             "nickname": nickname,
             "signature": signature,
             "introduction": application.introduction,
             "avatar_media_id": avatar_media_id,
+            "wechat_id_encrypted": wechat_id_encrypted,
+            "wechat_qr_media_id": wechat_qr_media_id,
+            "wechat_updated_at": timezone.now()
+            if wechat_id_encrypted or wechat_qr_media_id
+            else None,
         },
     )
+    if not created:
+        changed_fields: dict[str, Any] = {}
+        if application.wechat_id_encrypted and (
+            profile.wechat_id_encrypted != application.wechat_id_encrypted
+        ):
+            changed_fields["wechat_id_encrypted"] = application.wechat_id_encrypted
+        if application.wechat_qr_media_id and (
+            profile.wechat_qr_media_id != application.wechat_qr_media_id
+        ):
+            changed_fields["wechat_qr_media_id"] = application.wechat_qr_media_id
+        if application.introduction and profile.introduction != application.introduction:
+            changed_fields["introduction"] = application.introduction
+        if application.avatar_media_id and not profile.avatar_media_id:
+            changed_fields["avatar_media_id"] = application.avatar_media_id
+        if changed_fields:
+            if "wechat_id_encrypted" in changed_fields or "wechat_qr_media_id" in changed_fields:
+                changed_fields["wechat_updated_at"] = timezone.now()
+            for field_name, value in changed_fields.items():
+                setattr(profile, field_name, value)
+            profile.version += 1
+            profile.save()
     if not profile.photo_links.exists():
         ProviderProfileMedia.objects.bulk_create(
             [
@@ -361,6 +406,10 @@ def provider_profile_payload(
             "tag_codes": [],
             "categories": [],
             "tags": [],
+            "wechat_id": None,
+            "wechat_qr_media": None,
+            "wechat_contact_configured": False,
+            "wechat_qr_configured": False,
             "updated_at": None,
         }
     avatar_media_id = profile.avatar_media_id
@@ -389,6 +438,18 @@ def provider_profile_payload(
         "tag_codes": _tag_codes(profile),
         "categories": provider_category_payloads(profile),
         "tags": provider_tag_payloads(profile),
+        "wechat_id": decrypt_text(profile.wechat_id_encrypted)
+        if profile.wechat_id_encrypted
+        else None,
+        "wechat_qr_media": (
+            get_media_payloads([profile.wechat_qr_media_id], request)[0]
+            if profile.wechat_qr_media_id
+            else None
+        ),
+        "wechat_contact_configured": bool(
+            profile.wechat_id_encrypted or profile.wechat_qr_media_id
+        ),
+        "wechat_qr_configured": bool(profile.wechat_qr_media_id),
         "updated_at": profile.updated_at,
     }
 
@@ -413,9 +474,22 @@ def update_provider_profile(
                     ERROR_MESSAGES[ErrorCode.PROVIDER_PROFILE_VERSION_CONFLICT],
                     status_code=409,
                 )
+            wechat_fields: dict[str, Any] = {}
+            if "wechat_id" in payload:
+                wechat_id_value = str(payload["wechat_id"] or "").strip()
+                wechat_fields["wechat_id_encrypted"] = (
+                    encrypt_text(wechat_id_value) if wechat_id_value else ""
+                )
+            if "wechat_qr_media_id" in payload:
+                wechat_fields["wechat_qr_media_id"] = str(
+                    payload["wechat_qr_media_id"] or ""
+                ).strip()
+            if wechat_fields:
+                wechat_fields["wechat_updated_at"] = timezone.now()
+
             changed_fields = {
                 key: value
-                for key, value in payload.items()
+                for key, value in {**payload, **wechat_fields}.items()
                 if key
                 not in {
                     "category_codes",
@@ -425,8 +499,9 @@ def update_provider_profile(
                     "age",
                     "height_cm",
                     "occupation",
+                    "wechat_id",
                 }
-                and (profile is None or getattr(profile, key) != value)
+                and (profile is None or getattr(profile, key, None) != value)
             }
             relation_changed = any(
                 key in payload
@@ -438,6 +513,8 @@ def update_provider_profile(
                     "age",
                     "height_cm",
                     "occupation",
+                    "wechat_id",
+                    "wechat_qr_media_id",
                 }
             )
             if profile is None:
@@ -459,6 +536,9 @@ def update_provider_profile(
                     signature=payload.get("signature", ""),
                     introduction=payload.get("introduction", ""),
                     avatar_media_id=payload.get("avatar_media_id"),
+                    wechat_id_encrypted=wechat_fields.get("wechat_id_encrypted", ""),
+                    wechat_qr_media_id=wechat_fields.get("wechat_qr_media_id", ""),
+                    wechat_updated_at=wechat_fields.get("wechat_updated_at"),
                 )
                 changed = True
             else:
@@ -496,6 +576,8 @@ def update_provider_profile(
                 mark_media_referenced(payload["photo_media_ids"])
             if payload.get("avatar_media_id"):
                 mark_media_referenced([payload["avatar_media_id"]])
+            if payload.get("wechat_qr_media_id"):
+                mark_media_referenced([payload["wechat_qr_media_id"]])
             if any(key in payload for key in {"nickname", "signature", "avatar_media_id"}):
                 from backend.profiles.services import sync_user_display_fields
 

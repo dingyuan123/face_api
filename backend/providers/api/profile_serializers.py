@@ -84,6 +84,18 @@ class ProviderProfileInputSerializer(serializers.Serializer):
         required=False,
         help_text="服务者照片墙媒体 ID，可复用申请阶段生活照，必须为 3 到 9 张",
     )
+    wechat_id = serializers.CharField(
+        write_only=True,
+        required=False,
+        allow_blank=True,
+        max_length=64,
+        help_text="服务者微信号；仅写入并加密保存，不返回明文",
+    )
+    wechat_qr_media_id = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        help_text="服务者微信二维码媒体 ID；仅保存引用，不返回明文",
+    )
     category_codes = serializers.ListField(
         child=serializers.CharField(),
         required=False,
@@ -131,6 +143,20 @@ class ProviderProfileResponseSerializer(serializers.Serializer):
     tags = ProviderTagDisplaySerializer(
         many=True,
         help_text="服务者资料标签代码、名称和分类",
+    )
+    wechat_id = serializers.CharField(
+        allow_null=True,
+        help_text="服务者微信号；仅服务者本人资料接口回显",
+    )
+    wechat_qr_media = MediaAssetSummarySerializer(
+        allow_null=True,
+        help_text="服务者微信二维码媒体；仅服务者本人资料接口回显",
+    )
+    wechat_contact_configured = serializers.BooleanField(
+        help_text="是否已维护微信联系方式",
+    )
+    wechat_qr_configured = serializers.BooleanField(
+        help_text="是否已维护微信二维码",
     )
     updated_at = serializers.DateTimeField(allow_null=True, help_text="资料最近更新时间")
 

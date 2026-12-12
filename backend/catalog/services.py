@@ -20,6 +20,9 @@ from backend.catalog.models import (
     ProviderServiceTag,
     ProviderTag,
     ServiceCategory,
+    ServiceProjectGalleryMedia,
+    ServiceProjectTag,
+    ServiceScenario,
     ServiceTag,
 )
 from backend.common.context import current_trace_id
@@ -94,12 +97,63 @@ def service_category_payload(category: ServiceCategory) -> dict[str, Any]:
 
 def service_tag_payload(tag: ServiceTag) -> dict[str, Any]:
     """返回服务标签代码、分类和中文展示信息。"""
+
     return {
         "code": tag.code,
         "name": tag.name,
         "category": tag.category,
         "sort_order": tag.sort_order,
     }
+
+
+def service_scenario_payload(
+    scenario: ServiceScenario,
+    request: HttpRequest | None = None,
+) -> dict[str, Any]:
+    """返回平台服务项目完整安全摘要。"""
+
+    gallery_ids = [
+        link.media_id for link in scenario.gallery_links.all().order_by("position", "id")
+    ]
+    tag_links = list(scenario.tag_links.select_related("tag").order_by("position", "id"))
+    cover_media = get_media_payloads([scenario.cover_media_id], request)
+    return {
+        "code": scenario.code,
+        "title": scenario.title,
+        "category_code": scenario.category_id,
+        "category": service_category_payload(scenario.category),
+        "pricing_unit": "SERVICE_UNIT",
+        "price": {
+            "currency": scenario.currency,
+            "amount_minor": scenario.price_amount_minor,
+        },
+        "price_display": format_price_amount(scenario.price_amount_minor, scenario.currency),
+        "duration_minutes": scenario.duration_minutes,
+        "introduction": scenario.introduction,
+        "cover_media": cover_media[0] if cover_media else None,
+        "gallery_media": get_media_payloads(gallery_ids, request),
+        "tag_codes": [link.tag.code for link in tag_links],
+        "tags": [service_tag_payload(link.tag) for link in tag_links],
+        "location_type": scenario.location_type,
+        "is_active": scenario.is_active,
+        "version": scenario.version,
+        "updated_at": scenario.updated_at,
+    }
+
+
+def list_service_scenario_options(
+    *,
+    active_only: bool = True,
+    request: HttpRequest | None = None,
+) -> list[dict[str, Any]]:
+    """返回服务者可选择的平台服务项目。"""
+
+    queryset = ServiceScenario.objects.select_related("category").prefetch_related(
+        "gallery_links", "tag_links__tag"
+    )
+    if active_only:
+        queryset = queryset.filter(is_active=True)
+    return [service_scenario_payload(item, request=request) for item in queryset]
 
 
 def _invalid(field: str, message: str) -> ApiError:
@@ -129,6 +183,300 @@ def _normalize_idempotency_key(value: str | None) -> str | None:
             status_code=400,
         )
     return key
+
+
+def _project_code(value: Any) -> str:
+    code = str(value or "").strip()
+    if not code or len(code) > 32:
+        raise _invalid("code", "服务项目代码必须为 1 到 32 个字符")
+    return code
+
+
+def validate_service_project_payload(user: User, payload: dict[str, Any]) -> dict[str, Any]:
+    """校验平台服务项目内容；复用服务内容规则并额外校验项目代码。"""
+
+    normalized = validate_service_payload(user, payload)
+    normalized["code"] = _project_code(payload.get("code"))
+    return normalized
+
+
+def create_service_project(
+    *,
+    user: User,
+    payload: dict[str, Any],
+) -> ServiceScenario:
+    """创建平台服务项目，服务内容由平台统一维护。"""
+
+    normalized = validate_service_project_payload(user, payload)
+    try:
+        project = ServiceScenario.objects.create(
+            code=normalized["code"],
+            title=normalized["title"],
+            category_id=normalized["category_code"],
+            currency=normalized["currency"],
+            price_amount_minor=normalized["price_amount_minor"],
+            duration_minutes=normalized["duration_minutes"],
+            introduction=normalized["introduction"],
+            cover_media_id=normalized["cover_media_id"],
+            location_type=normalized["location_type"],
+            is_active=bool(payload.get("is_active", True)),
+        )
+    except IntegrityError as exc:
+        raise _invalid("code", "服务项目代码已存在") from exc
+    ServiceProjectGalleryMedia.objects.bulk_create(
+        [
+            ServiceProjectGalleryMedia(
+                project=project,
+                media_id=media_id,
+                position=position,
+            )
+            for position, media_id in enumerate(normalized["gallery_media_ids"])
+        ]
+    )
+    ServiceProjectTag.objects.bulk_create(
+        [
+            ServiceProjectTag(
+                project=project,
+                tag_id=code,
+                position=position,
+            )
+            for position, code in enumerate(normalized["tag_codes"])
+        ]
+    )
+    mark_media_referenced([normalized["cover_media_id"], *normalized["gallery_media_ids"]])
+    return project
+
+
+def update_service_project(
+    *,
+    user: User,
+    project_code: str,
+    payload: dict[str, Any],
+    expected_version: int,
+) -> ServiceScenario:
+    """修改平台服务项目内容或启停状态，使用乐观锁防止覆盖。"""
+
+    normalized = validate_service_project_payload(user, {**payload, "code": project_code})
+    with transaction.atomic():
+        project = (
+            ServiceScenario.objects.select_for_update()
+            .select_related("category")
+            .filter(code=project_code)
+            .first()
+        )
+        if project is None:
+            raise _invalid("code", "服务项目不存在")
+        if project.version != expected_version:
+            raise ApiError(
+                ErrorCode.SERVICE_VERSION_CONFLICT,
+                ERROR_MESSAGES[ErrorCode.SERVICE_VERSION_CONFLICT],
+                status_code=409,
+            )
+        project.title = normalized["title"]
+        project.category_id = normalized["category_code"]
+        project.currency = normalized["currency"]
+        project.price_amount_minor = normalized["price_amount_minor"]
+        project.duration_minutes = normalized["duration_minutes"]
+        project.introduction = normalized["introduction"]
+        project.cover_media_id = normalized["cover_media_id"]
+        project.location_type = normalized["location_type"]
+        if "is_active" in payload:
+            project.is_active = bool(payload["is_active"])
+        project.version += 1
+        project.save()
+        project.gallery_links.all().delete()
+        ServiceProjectGalleryMedia.objects.bulk_create(
+            [
+                ServiceProjectGalleryMedia(
+                    project=project,
+                    media_id=media_id,
+                    position=position,
+                )
+                for position, media_id in enumerate(normalized["gallery_media_ids"])
+            ]
+        )
+        project.tag_links.all().delete()
+        ServiceProjectTag.objects.bulk_create(
+            [
+                ServiceProjectTag(project=project, tag_id=code, position=position)
+                for position, code in enumerate(normalized["tag_codes"])
+            ]
+        )
+        mark_media_referenced([normalized["cover_media_id"], *normalized["gallery_media_ids"]])
+        return project
+
+
+def set_service_project_active(
+    *,
+    project_code: str,
+    expected_version: int,
+    is_active: bool,
+) -> ServiceScenario:
+    """启用或停用平台服务项目，不影响已经生成的服务快照。"""
+
+    with transaction.atomic():
+        project = ServiceScenario.objects.select_for_update().filter(code=project_code).first()
+        if project is None:
+            raise _invalid("code", "服务项目不存在")
+        if project.version != expected_version:
+            raise ApiError(
+                ErrorCode.SERVICE_VERSION_CONFLICT,
+                ERROR_MESSAGES[ErrorCode.SERVICE_VERSION_CONFLICT],
+                status_code=409,
+            )
+        project.is_active = is_active
+        project.version += 1
+        project.save(update_fields=["is_active", "version", "updated_at"])
+        if not is_active:
+            services = list(
+                ProviderService.objects.select_for_update().filter(
+                    source_project=project,
+                    deleted_at__isnull=True,
+                )
+            )
+            for service in services:
+                previous_status = service.status
+                if service.status == ProviderService.Status.OFFLINE:
+                    continue
+                service.status = ProviderService.Status.OFFLINE
+                service.version += 1
+                service.save(update_fields=["status", "version", "updated_at"])
+                _record_event(
+                    service=service,
+                    event_type=ProviderServiceEvent.EventType.OFFLINE,
+                    from_status=previous_status,
+                    actor_user_id=None,
+                    reason="平台服务项目已停用",
+                )
+        return project
+
+
+def select_service_project(
+    *,
+    user: User,
+    project_code: str,
+    idempotency_key: str | None = None,
+) -> ServiceUpdateResult:
+    """服务者选择平台服务项目并生成可预约服务；不允许自行修改项目内容。"""
+
+    require_provider_enabled(user)
+    get_provider_profile(user)
+    normalized_key = _normalize_idempotency_key(idempotency_key)
+    with transaction.atomic():
+        project = (
+            ServiceScenario.objects.select_for_update()
+            .select_related("category")
+            .filter(code=project_code, is_active=True)
+            .first()
+        )
+        if project is None:
+            raise ApiError(
+                ErrorCode.SERVICE_OPTION_UNAVAILABLE,
+                ERROR_MESSAGES[ErrorCode.SERVICE_OPTION_UNAVAILABLE],
+                status_code=400,
+                details={"project_code": "服务项目不存在或已停用"},
+            )
+        existing = ProviderService.objects.filter(
+            provider_user=user,
+            source_project=project,
+            deleted_at__isnull=True,
+        ).first()
+        if existing:
+            return ServiceUpdateResult(existing, changed=False, reused=True)
+        service = ProviderService.objects.create(
+            provider_user=user,
+            source_project=project,
+            source_project_version=project.version,
+            source_type="PLATFORM_PROJECT",
+            category_id=project.category_id,
+            title=project.title,
+            currency=project.currency,
+            price_amount_minor=project.price_amount_minor,
+            duration_minutes=project.duration_minutes,
+            introduction=project.introduction,
+            cover_media_id=project.cover_media_id,
+            location_type=project.location_type,
+            status=ProviderService.Status.APPROVED,
+            idempotency_key=normalized_key,
+            request_fingerprint=sensitive_fingerprint({"project_code": project.code}),
+        )
+        ProviderServiceGalleryMedia.objects.bulk_create(
+            [
+                ProviderServiceGalleryMedia(
+                    service=service,
+                    media_id=link.media_id,
+                    position=link.position,
+                )
+                for link in project.gallery_links.all().order_by("position", "id")
+            ]
+        )
+        ProviderServiceTag.objects.bulk_create(
+            [
+                ProviderServiceTag(
+                    service=service,
+                    tag_id=link.tag_id,
+                    position=link.position,
+                )
+                for link in project.tag_links.all().order_by("position", "id")
+            ]
+        )
+        _record_event(
+            service=service,
+            event_type=ProviderServiceEvent.EventType.CREATED,
+            from_status="",
+            actor_user_id=user.id,
+        )
+        mark_media_referenced(
+            [project.cover_media_id, *[link.media_id for link in project.gallery_links.all()]]
+        )
+        return ServiceUpdateResult(service, changed=True)
+
+
+def deselect_service_project(
+    *,
+    user: User,
+    service_id: str,
+    expected_version: int,
+) -> None:
+    """服务者取消平台服务项目选择；保留历史服务和订单快照。"""
+
+    require_provider_enabled(user)
+    get_provider_profile(user)
+    with transaction.atomic():
+        service = (
+            ProviderService.objects.select_for_update()
+            .filter(
+                public_id=service_id,
+                provider_user=user,
+                source_type="PLATFORM_PROJECT",
+                deleted_at__isnull=True,
+            )
+            .first()
+        )
+        if service is None:
+            raise ApiError(
+                ErrorCode.SERVICE_NOT_FOUND,
+                ERROR_MESSAGES[ErrorCode.SERVICE_NOT_FOUND],
+                status_code=404,
+            )
+        if service.version != expected_version:
+            raise ApiError(
+                ErrorCode.SERVICE_VERSION_CONFLICT,
+                ERROR_MESSAGES[ErrorCode.SERVICE_VERSION_CONFLICT],
+                status_code=409,
+            )
+        previous_status = service.status
+        service.status = ProviderService.Status.OFFLINE
+        service.deleted_at = timezone.now()
+        service.version += 1
+        service.save(update_fields=["status", "deleted_at", "version", "updated_at"])
+        _record_event(
+            service=service,
+            event_type=ProviderServiceEvent.EventType.DELETED,
+            from_status=previous_status,
+            actor_user_id=user.id,
+            reason="服务者取消平台服务项目选择",
+        )
 
 
 def validate_service_payload(user: User, payload: dict[str, Any]) -> dict[str, Any]:
@@ -237,7 +585,7 @@ def _service_payload(
         "title": service.title,
         "category_code": service.category.code,
         "category": service_category_payload(service.category),
-        "pricing_unit": "HOUR",
+        "pricing_unit": "SERVICE_UNIT",
         "price": {
             "currency": service.currency,
             "amount_minor": service.price_amount_minor,
@@ -253,6 +601,9 @@ def _service_payload(
         "tag_codes": [link.tag.code for link in tag_links],
         "tags": [service_tag_payload(link.tag) for link in tag_links],
         "location_type": service.location_type,
+        "source_project_code": service.source_project_id,
+        "source_project_version": service.source_project_version,
+        "source_type": service.source_type,
         "status": service.status,
         "status_text": enum_label(ProviderService.Status, service.status),
         "reject_reason": service.reject_reason,
@@ -274,7 +625,7 @@ def service_schedule_summary(service: ProviderService) -> dict[str, Any]:
         "id": str(service.public_id),
         "title": service.title,
         "duration_minutes": service.duration_minutes,
-        "pricing_unit": "HOUR",
+        "pricing_unit": "SERVICE_UNIT",
         "price": {
             "currency": service.currency,
             "amount_minor": service.price_amount_minor,
@@ -315,8 +666,13 @@ def create_service(
     payload: dict[str, Any],
     idempotency_key: str | None = None,
 ) -> ServiceUpdateResult:
-    """创建服务草稿并处理创建幂等。"""
+    """服务者不能自行创建服务；仅允许选择平台服务项目。"""
 
+    raise ApiError(
+        ErrorCode.SERVICE_CREATE_FORBIDDEN,
+        ERROR_MESSAGES[ErrorCode.SERVICE_CREATE_FORBIDDEN],
+        status_code=403,
+    )
     require_provider_enabled(user)
     get_provider_profile(user)
     payload = validate_service_payload(user, payload)
@@ -417,8 +773,13 @@ def update_service(
     payload: dict[str, Any],
     expected_version: int,
 ) -> ServiceUpdateResult:
-    """修改草稿或被拒绝服务，不允许覆盖并发修改。"""
+    """服务者不能修改平台服务项目内容。"""
 
+    raise ApiError(
+        ErrorCode.SERVICE_EDIT_FORBIDDEN,
+        ERROR_MESSAGES[ErrorCode.SERVICE_EDIT_FORBIDDEN],
+        status_code=403,
+    )
     require_provider_enabled(user)
     get_provider_profile(user)
     payload = validate_service_payload(user, payload)

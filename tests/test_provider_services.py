@@ -10,9 +10,15 @@ from rest_framework.test import APIClient
 
 from backend.accounts.models import AuthToken, User
 from backend.accounts.services import _token_raw, hash_token
-from backend.catalog.models import ProviderService
+from backend.catalog.models import (
+    ProviderService,
+    ServiceProjectGalleryMedia,
+    ServiceProjectTag,
+    ServiceScenario,
+)
+from backend.common.crypto import decrypt_text
 from backend.media.models import MediaAsset
-from backend.providers.models import ProviderApplication
+from backend.providers.models import ProviderApplication, ProviderProfile
 
 pytestmark = pytest.mark.django_db
 
@@ -263,51 +269,151 @@ def test_provider_profile_rejects_duplicate_nickname_and_invalid_media_rules() -
     assert duplicate.json()["code"] == "PROVIDER_PROFILE_INVALID"
 
 
-def test_service_create_edit_and_money_format() -> None:
-    client = APIClient()
-    user = create_user("service-money-user")
-    create_provider_profile(client, user)
-    body = create_service_body(user)
-
-    created = client.post(
-        reverse("v1:provider-services"),
-        body,
-        format="json",
-        **auth_headers(user),
+def create_service_project_record(
+    user: User, *, code: str = "PLATFORM_BILLIARDS"
+) -> ServiceScenario:
+    cover = create_media(user, MediaAsset.Purpose.PROVIDER_SERVICE_COVER, f"{code}-cover")
+    gallery = [
+        create_media(user, MediaAsset.Purpose.PROVIDER_SERVICE_GALLERY, f"{code}-gallery-0"),
+        create_media(user, MediaAsset.Purpose.PROVIDER_SERVICE_GALLERY, f"{code}-gallery-1"),
+    ]
+    project = ServiceScenario.objects.create(
+        code=code,
+        title="台球助教 · 新手体验",
+        category_id="SPORT",
+        price_amount_minor=6800,
+        duration_minutes=60,
+        introduction="适合新手学习基础动作。",
+        cover_media_id=cover,
     )
-    service_id = created.json()["data"]["id"]
-    edited = client.patch(
-        reverse("v1:provider-service-detail", args=[service_id]),
-        {
-            "expected_version": 1,
-            **body,
-            "title": "台球助教 · 进阶训练",
-            "price_amount_minor": 8800,
-        },
-        format="json",
-        **auth_headers(user),
+    ServiceProjectGalleryMedia.objects.bulk_create(
+        [
+            ServiceProjectGalleryMedia(project=project, media_id=media_id, position=position)
+            for position, media_id in enumerate(gallery)
+        ]
     )
-
-    assert created.status_code == 201
-    assert created.json()["data"]["status"] == "DRAFT"
-    assert created.json()["data"]["price"] == {"currency": "CNY", "amount_minor": 6800}
-    assert created.json()["data"]["price_display"] == "68.00"
-    assert edited.status_code == 200
-    assert edited.json()["data"]["price_display"] == "88.00"
-    assert edited.json()["data"]["version"] == 2
+    ServiceProjectTag.objects.create(project=project, tag_id="BEGINNER", position=0)
+    return project
 
 
-def test_public_service_detail_only_exposes_online_service() -> None:
+def test_provider_cannot_create_or_edit_service_content() -> None:
     client = APIClient()
-    user = create_user("public-service-detail-user")
+    user = create_user("service-forbidden-user")
     create_provider_profile(client, user)
-    created = client.post(
+    project = create_service_project_record(user)
+
+    self_created = client.post(
         reverse("v1:provider-services"),
         create_service_body(user),
         format="json",
         **auth_headers(user),
     )
-    service_id = created.json()["data"]["id"]
+    selected = client.post(
+        reverse("v1:provider-service-project-select"),
+        {"project_code": project.code},
+        format="json",
+        **auth_headers(user),
+    )
+    service_id = selected.json()["data"]["id"]
+    edited = client.patch(
+        reverse("v1:provider-service-detail", args=[service_id]),
+        {
+            "expected_version": 1,
+            "title": "服务者不能修改",
+            "category_code": "SPORT",
+            "currency": "CNY",
+            "price_amount_minor": 9900,
+            "duration_minutes": 60,
+            "introduction": "服务者不能修改平台项目内容。",
+            "cover_media_id": project.cover_media_id,
+            "gallery_media_ids": [
+                link.media_id for link in project.gallery_links.all().order_by("position")
+            ],
+            "tag_codes": ["BEGINNER"],
+            "location_type": "PUBLIC_PLACE",
+        },
+        format="json",
+        **auth_headers(user),
+    )
+
+    assert self_created.status_code == 403
+    assert self_created.json()["code"] == "SERVICE_CREATE_FORBIDDEN"
+    assert selected.status_code == 201
+    assert selected.json()["data"]["source_type"] == "PLATFORM_PROJECT"
+    assert selected.json()["data"]["source_project_code"] == project.code
+    assert selected.json()["data"]["status"] == "APPROVED"
+    assert selected.json()["data"]["price_display"] == "68.00"
+    assert edited.status_code == 403
+    assert edited.json()["code"] == "SERVICE_EDIT_FORBIDDEN"
+
+
+def test_platform_service_selection_is_idempotent_and_can_be_deselected() -> None:
+    client = APIClient()
+    user = create_user("service-selection-user")
+    create_provider_profile(client, user)
+    project = create_service_project_record(user, code="PLATFORM_MOVIE")
+
+    first = client.post(
+        reverse("v1:provider-service-project-select"),
+        {"project_code": project.code},
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="select-movie-1",
+        **auth_headers(user),
+    )
+    replay = client.post(
+        reverse("v1:provider-service-project-select"),
+        {"project_code": project.code},
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="select-movie-2",
+        **auth_headers(user),
+    )
+    service_id = first.json()["data"]["id"]
+    listing = client.get(
+        f"{reverse('v1:provider-services')}?page=1&page_size=20",
+        **auth_headers(user),
+    )
+    online = client.post(
+        reverse("v1:provider-service-online", args=[service_id]),
+        {"expected_version": 1},
+        format="json",
+        **auth_headers(user),
+    )
+    offline = client.post(
+        reverse("v1:provider-service-offline", args=[service_id]),
+        {"expected_version": 2},
+        format="json",
+        **auth_headers(user),
+    )
+    deselected = client.delete(
+        f"{reverse('v1:provider-service-project-deselect', args=[service_id])}?expected_version=3",
+        **auth_headers(user),
+    )
+
+    assert first.status_code == 201
+    assert replay.status_code == 200
+    assert replay.json()["data"]["id"] == service_id
+    assert listing.json()["data"]["summary"]["total"] == 1
+    assert online.json()["data"]["status"] == "ONLINE"
+    assert offline.json()["data"]["status"] == "OFFLINE"
+    assert deselected.status_code == 204
+    assert not ProviderService.objects.filter(
+        public_id=service_id,
+        deleted_at__isnull=True,
+    ).exists()
+
+
+def test_public_service_detail_only_exposes_online_selected_service() -> None:
+    client = APIClient()
+    user = create_user("public-project-service-user")
+    create_provider_profile(client, user)
+    project = create_service_project_record(user, code="PLATFORM_PUBLIC")
+    selected = client.post(
+        reverse("v1:provider-service-project-select"),
+        {"project_code": project.code},
+        format="json",
+        **auth_headers(user),
+    )
+    service_id = selected.json()["data"]["id"]
 
     hidden = client.get(reverse("v1:public-service-detail", args=[service_id]))
     ProviderService.objects.filter(public_id=service_id).update(
@@ -317,132 +423,35 @@ def test_public_service_detail_only_exposes_online_service() -> None:
 
     assert hidden.status_code == 404
     assert published.status_code == 200
-    assert published.json()["data"]["id"] == service_id
-    assert published.json()["data"]["status"] == "ONLINE"
-    assert published.json()["data"]["pricing_unit"] == "HOUR"
+    assert published.json()["data"]["source_project_code"] == project.code
+    assert published.json()["data"]["pricing_unit"] == "SERVICE_UNIT"
 
 
-def test_service_idempotency_list_summary_and_state_transitions() -> None:
+def test_service_selection_rejects_unknown_or_inactive_project() -> None:
     client = APIClient()
-    user = create_user("service-state-user")
-    admin = create_user("service-admin", is_staff=True, provider=False)
+    user = create_user("service-invalid-project-user")
     create_provider_profile(client, user)
-    body = create_service_body(user)
+    project = create_service_project_record(user, code="PLATFORM_INACTIVE")
+    project.is_active = False
+    project.save(update_fields=["is_active", "updated_at"])
 
-    created = client.post(
-        reverse("v1:provider-services"),
-        body,
-        format="json",
-        HTTP_IDEMPOTENCY_KEY="service-1",
-        **auth_headers(user),
-    )
-    replay = client.post(
-        reverse("v1:provider-services"),
-        body,
-        format="json",
-        HTTP_IDEMPOTENCY_KEY="service-1",
-        **auth_headers(user),
-    )
-    service_id = created.json()["data"]["id"]
-    listing = client.get(
-        f"{reverse('v1:provider-services')}?page=1&page_size=20",
-        **auth_headers(user),
-    )
-    submitted = client.post(
-        reverse("v1:provider-service-submit-review", args=[service_id]),
-        {"expected_version": 1},
+    missing = client.post(
+        reverse("v1:provider-service-project-select"),
+        {"project_code": "NOT_EXISTS"},
         format="json",
         **auth_headers(user),
     )
-    duplicate_submit = client.post(
-        reverse("v1:provider-service-submit-review", args=[service_id]),
-        {"expected_version": 2},
-        format="json",
-        **auth_headers(user),
-    )
-    approved = client.post(
-        reverse("v1:admin-provider-service-approve", args=[service_id]),
-        {"expected_version": 2},
-        format="json",
-        **auth_headers(admin),
-    )
-    online = client.post(
-        reverse("v1:provider-service-online", args=[service_id]),
-        {"expected_version": 3},
-        format="json",
-        **auth_headers(user),
-    )
-    offline = client.post(
-        reverse("v1:provider-service-offline", args=[service_id]),
-        {"expected_version": 4},
+    inactive = client.post(
+        reverse("v1:provider-service-project-select"),
+        {"project_code": project.code},
         format="json",
         **auth_headers(user),
     )
 
-    assert created.status_code == 201
-    assert replay.status_code == 200
-    assert replay.json()["data"]["id"] == service_id
-    assert listing.json()["data"]["summary"]["total"] == 1
-    assert submitted.json()["data"]["status"] == "PENDING"
-    assert duplicate_submit.status_code == 409
-    assert approved.json()["data"]["status"] == "APPROVED"
-    assert online.json()["data"]["status"] == "ONLINE"
-    assert offline.json()["data"]["status"] == "OFFLINE"
-
-
-def test_service_rejects_invalid_money_options_and_state_operations() -> None:
-    client = APIClient()
-    user = create_user("service-invalid-user")
-    create_provider_profile(client, user)
-    body = create_service_body(user)
-
-    invalid_money = client.post(
-        reverse("v1:provider-services"),
-        {**body, "price_amount_minor": 0},
-        format="json",
-        **auth_headers(user),
-    )
-    created = client.post(
-        reverse("v1:provider-services"), body, format="json", **auth_headers(user)
-    )
-    service_id = created.json()["data"]["id"]
-    online_before_review = client.post(
-        reverse("v1:provider-service-online", args=[service_id]),
-        {"expected_version": 1},
-        format="json",
-        **auth_headers(user),
-    )
-
-    assert invalid_money.status_code == 400
-    assert invalid_money.json()["code"] == "SERVICE_INVALID"
-    assert online_before_review.status_code == 409
-    assert online_before_review.json()["code"] == "SERVICE_STATE_INVALID"
-
-
-def test_service_delete_is_limited_to_draft_or_rejected() -> None:
-    client = APIClient()
-    user = create_user("service-delete-user")
-    create_provider_profile(client, user)
-    body = create_service_body(user)
-    created = client.post(
-        reverse("v1:provider-services"), body, format="json", **auth_headers(user)
-    )
-    service_id = created.json()["data"]["id"]
-
-    deleted = client.delete(
-        reverse("v1:provider-service-detail", args=[service_id]),
-        {"expected_version": 1},
-        format="json",
-        **auth_headers(user),
-    )
-    detail = client.get(
-        reverse("v1:provider-service-detail", args=[service_id]),
-        **auth_headers(user),
-    )
-
-    assert deleted.status_code == 200
-    assert deleted.json()["data"] == {"deleted": True}
-    assert detail.status_code == 404
+    assert missing.status_code == 400
+    assert missing.json()["code"] == "SERVICE_OPTION_UNAVAILABLE"
+    assert inactive.status_code == 400
+    assert inactive.json()["code"] == "SERVICE_OPTION_UNAVAILABLE"
 
 
 def test_provider_profile_and_user_profile_share_display_fields() -> None:
@@ -514,3 +523,45 @@ def test_provider_profile_photo_wall_accepts_up_to_nine_photos() -> None:
 
     assert response.status_code == 200
     assert len(response.json()["data"]["photo_media"]) == 9
+
+
+def test_provider_profile_can_maintain_wechat_contact() -> None:
+    client = APIClient()
+    user = create_user("provider-wechat-user")
+    profile = create_provider_profile(client, user)
+    qr_media_id = create_media(user, MediaAsset.Purpose.CONTACT_QR, "wechat-qr")
+
+    updated = client.patch(
+        reverse("v1:provider-profile-me"),
+        {
+            "expected_version": profile["version"],
+            "wechat_id": "jianmianliao_wechat",
+            "wechat_qr_media_id": qr_media_id,
+        },
+        format="json",
+        **auth_headers(user),
+    )
+    owner_view = client.get(
+        reverse("v1:public-provider-profile", args=[user.public_id]),
+        **auth_headers(user),
+    )
+    public_view = client.get(
+        reverse("v1:public-provider-profile", args=[user.public_id]),
+    )
+    saved = ProviderProfile.objects.get(user=user)
+
+    assert updated.status_code == 200
+    assert updated.json()["data"]["wechat_contact_configured"] is True
+    assert updated.json()["data"]["wechat_qr_configured"] is True
+    assert decrypt_text(saved.wechat_id_encrypted) == "jianmianliao_wechat"
+    assert saved.wechat_qr_media_id == qr_media_id
+    assert owner_view.status_code == 200
+    assert owner_view.json()["data"]["provider"]["wechat_id"] == "jianmianliao_wechat"
+    assert owner_view.json()["data"]["provider"]["wechat_qr_media"]["media_id"] == qr_media_id
+    assert owner_view.json()["data"]["provider"]["wechat_contact_configured"] is True
+    assert owner_view.json()["data"]["provider"]["wechat_qr_configured"] is True
+    assert public_view.status_code == 200
+    assert public_view.json()["data"]["provider"]["wechat_id"] is None
+    assert public_view.json()["data"]["provider"]["wechat_qr_media"] is None
+    assert public_view.json()["data"]["provider"]["wechat_contact_configured"] is False
+    assert public_view.json()["data"]["provider"]["wechat_qr_configured"] is False

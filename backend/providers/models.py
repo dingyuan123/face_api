@@ -91,9 +91,25 @@ class ProviderApplication(models.Model):
         db_comment="紧急联系人手机号脱敏展示值，例如 138****8000",
     )
     avatar_media_id = models.CharField(max_length=128, db_comment="申请头像媒体 UUID")
+    wechat_id_encrypted = models.TextField(
+        blank=True,
+        default="",
+        db_comment="申请微信 ID 密文；仅匹配金解锁后返回",
+    )
+    wechat_qr_media_id = models.CharField(
+        max_length=128,
+        blank=True,
+        default="",
+        db_comment="申请微信二维码媒体 UUID；仅匹配金解锁后返回",
+    )
     life_photo_media_ids = models.JSONField(
         default=list,
         db_comment="申请生活照媒体 UUID 数组，顺序为用户提交顺序",
+    )
+    service_project_codes = models.JSONField(
+        default=list,
+        blank=True,
+        db_comment="入驻时选择的平台服务项目稳定代码快照，审核通过后据此初始化服务者服务",
     )
     real_name_status = models.CharField(
         max_length=16,
@@ -244,6 +260,22 @@ class ProviderProfile(models.Model):
         null=True,
         blank=True,
         db_comment="服务者资料头像媒体 UUID；允许复用申请头像，为空时展示最近申请头像",
+    )
+    wechat_id_encrypted = models.TextField(
+        blank=True,
+        default="",
+        db_comment="服务者微信 ID 密文；仅匹配金解锁后返回给付款用户",
+    )
+    wechat_qr_media_id = models.CharField(
+        max_length=128,
+        blank=True,
+        default="",
+        db_comment="服务者微信二维码媒体 UUID；仅匹配金解锁后返回",
+    )
+    wechat_updated_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_comment="微信联系方式最近更新时间",
     )
     accept_orders = models.BooleanField(
         default=True,

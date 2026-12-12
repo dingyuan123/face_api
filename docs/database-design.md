@@ -268,3 +268,23 @@
 
 - `[DESIGN]` `user_profiles` 新增 `height_cm/occupation`，与 `gender/age` 作为用户和服务者共享公开资料。
 - `[DESIGN]` `provider_applications` 新增 `gender/age/height_cm/occupation` 快照；历史申请字段允许为空，不反向推断真实姓名。
+
+
+## 2.13 平台服务项目
+
+- `[DESIGN]` `service_scenarios` 作为平台服务项目主表，保存稳定代码、名称、类目、币种、最小货币单位价格、时长、介绍、封面、地点类型、启用状态和乐观锁版本。
+- `[DESIGN]` `service_project_media`、`service_project_tags` 保存平台服务项目图集和服务标签有序关联。
+- `[DESIGN]` `provider_services` 新增 `source_project_code/source_project_version/source_type`，平台项目选择生成服务快照；`provider_user + source_project` 对未删除选择唯一。
+- `[DESIGN]` 下单继续引用 `provider_services` 并保留订单服务快照；平台项目后续修改不覆盖历史订单价格和服务内容。
+
+
+## 2.14 聊天位置消息
+
+- `[DESIGN]` `messaging_message_locations` 与 `messaging_messages` 一对一保存位置消息快照，经纬度使用位置专用密钥密文保存。
+- `[DESIGN]` 位置快照包含坐标系、定位精度、地址、省市县、POI 标识、POI 名称和采集时间；只允许聊天参与人通过消息业务接口解密读取。
+
+
+## 2.15 入驻服务项目快照
+
+- `[DESIGN]` `provider_applications.service_project_codes` 保存入驻时选择的平台服务项目代码快照；审核通过据此生成 `provider_services`，保证审核前后业务意图一致。
+- `[DESIGN]` 生成的服务保留 `source_project_code/source_project_version`，后续平台项目修改不覆盖已生成服务和历史订单。

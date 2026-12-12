@@ -10,7 +10,11 @@ from django.db import models
 
 
 class Conversation(models.Model):
-    """同一个预约用户与服务者共享一个长期会话，订单只作为会话来源。"""
+    """同一个预约用户与服务者共享一个长期会话，订单和匹配金均可作为来源。"""
+
+    class ConversationType(models.TextChoices):
+        ORDER_SHARED = "ORDER_SHARED", "订单共享会话"
+        CONTACT_UNLOCK = "CONTACT_UNLOCK", "匹配金联系会话"
 
     class Status(models.TextChoices):
         OPEN = "OPEN", "可发送"
@@ -24,11 +28,19 @@ class Conversation(models.Model):
         editable=False,
         db_comment="接口使用的会话 UUID，不暴露自增主键",
     )
+    conversation_type = models.CharField(
+        max_length=32,
+        choices=ConversationType.choices,
+        default=ConversationType.ORDER_SHARED,
+        db_comment="会话来源类型：订单共享或匹配金联系",
+    )
     order = models.OneToOneField(
         "orders.Order",
         on_delete=models.PROTECT,
         related_name="conversation",
-        db_comment="会话创建时的首个订单；历史兼容字段，不代表会话只属于该订单",
+        null=True,
+        blank=True,
+        db_comment="会话创建时的首个订单；匹配金联系会话可为空",
     )
     pair_key = models.CharField(
         max_length=80,
@@ -66,7 +78,11 @@ class Conversation(models.Model):
         db_table = "messaging_conversations"
         db_table_comment = "订单双方实时聊天会话主表"
         constraints: ClassVar[list[models.BaseConstraint]] = [
-            models.UniqueConstraint(fields=["order"], name="uniq_messaging_conversation_order"),
+            models.UniqueConstraint(
+                fields=["order"],
+                condition=models.Q(order__isnull=False),
+                name="uniq_messaging_conversation_order",
+            ),
         ]
         indexes: ClassVar[list[models.Index]] = [
             models.Index(fields=["status", "updated_at"]),
@@ -105,6 +121,77 @@ class ConversationOrderLink(models.Model):
         ]
         indexes: ClassVar[list[models.Index]] = [
             models.Index(fields=["conversation", "created_at"]),
+        ]
+
+
+class ContactUnlock(models.Model):
+    """信息匹配金解锁记录；费用全部归平台，不产生服务者收入。"""
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "待支付"
+        UNLOCKED = "UNLOCKED", "已解锁"
+        CANCELED = "CANCELED", "已取消"
+
+    id = models.BigAutoField(primary_key=True, db_comment="匹配金解锁自增主键")
+    unlock_no = models.UUIDField(
+        default=uuid.uuid4,
+        unique=True,
+        editable=False,
+        db_comment="对外匹配金解锁业务 UUID",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="contact_unlocks",
+        db_comment="付款用户",
+    )
+    provider_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="contact_unlocked_by",
+        db_comment="被解锁的服务者",
+    )
+    payment = models.OneToOneField(
+        "payments.Payment",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="contact_unlock",
+        db_comment="匹配金支付单",
+    )
+    conversation = models.ForeignKey(
+        Conversation,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="contact_unlocks",
+        db_comment="支付成功后创建或恢复的联系会话",
+    )
+    amount_minor = models.BigIntegerField(db_comment="平台信息匹配金，单位为分")
+    status = models.CharField(
+        max_length=16,
+        choices=Status.choices,
+        default=Status.PENDING,
+        db_comment="匹配金解锁状态",
+    )
+    idempotency_key = models.CharField(max_length=128, db_comment="匹配金请求幂等键")
+    request_fingerprint = models.CharField(max_length=64, db_comment="匹配金请求一致性摘要")
+    unlocked_at = models.DateTimeField(null=True, blank=True, db_comment="联系方式解锁时间")
+    created_at = models.DateTimeField(auto_now_add=True, db_comment="匹配金记录创建时间")
+    updated_at = models.DateTimeField(auto_now=True, db_comment="匹配金记录最近更新时间")
+
+    class Meta:
+        db_table = "messaging_contact_unlocks"
+        db_table_comment = "平台信息匹配金解锁记录表"
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.UniqueConstraint(
+                fields=["user", "idempotency_key"],
+                name="uniq_contact_unlock_user_idempotency",
+            ),
+        ]
+        indexes: ClassVar[list[models.Index]] = [
+            models.Index(fields=["user", "provider_user", "status"]),
+            models.Index(fields=["status", "created_at"]),
         ]
 
 
@@ -165,7 +252,7 @@ class ConversationMember(models.Model):
 
 
 class Message(models.Model):
-    """订单会话中的文本、图片或系统消息事实记录。"""
+    """订单会话中的文本、图片、位置或系统消息事实记录。"""
 
     class SenderRole(models.TextChoices):
         CUSTOMER = "CUSTOMER", "预约用户"
@@ -175,6 +262,7 @@ class Message(models.Model):
     class MessageType(models.TextChoices):
         TEXT = "TEXT", "文本消息"
         IMAGE = "IMAGE", "图片消息"
+        LOCATION = "LOCATION", "位置消息"
         SYSTEM = "SYSTEM", "系统消息"
 
     id = models.BigAutoField(primary_key=True, db_comment="聊天消息自增主键")
@@ -206,7 +294,7 @@ class Message(models.Model):
     message_type = models.CharField(
         max_length=16,
         choices=MessageType.choices,
-        db_comment="消息类型：文本、图片或系统消息",
+        db_comment="消息类型：文本、图片、位置或系统消息",
     )
     content = models.TextField(
         blank=True,
@@ -281,6 +369,72 @@ class Message(models.Model):
 
     def __str__(self) -> str:
         return f"Message({self.message_no})"
+
+
+class MessageLocation(models.Model):
+    """聊天一次性位置消息的敏感位置快照。"""
+
+    id = models.BigAutoField(primary_key=True, db_comment="位置消息快照自增主键")
+    message = models.OneToOneField(
+        Message,
+        on_delete=models.CASCADE,
+        related_name="location",
+        db_comment="所属位置消息；一条消息最多关联一个位置快照",
+    )
+    latitude_encrypted = models.TextField(db_comment="纬度位置专用密文；不保存明文坐标")
+    longitude_encrypted = models.TextField(db_comment="经度位置专用密文；不保存明文坐标")
+    coordinate_system = models.CharField(
+        max_length=16,
+        default="GCJ02",
+        db_comment="服务端规范化后的坐标系，当前固定为 GCJ02",
+    )
+    accuracy_m = models.FloatField(
+        null=True,
+        blank=True,
+        db_comment="客户端上报定位精度，单位为米；可为空",
+    )
+    address = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        db_comment="位置快照地址；仅聊天参与人可读取",
+    )
+    province = models.CharField(
+        max_length=100,
+        blank=True,
+        default="",
+        db_comment="位置快照省份名称",
+    )
+    city = models.CharField(
+        max_length=100,
+        blank=True,
+        default="",
+        db_comment="位置快照城市名称",
+    )
+    district = models.CharField(
+        max_length=100,
+        blank=True,
+        default="",
+        db_comment="位置快照区县名称",
+    )
+    poi_id = models.CharField(
+        max_length=128,
+        blank=True,
+        default="",
+        db_comment="位置快照 POI 标识；可为空",
+    )
+    poi_name = models.CharField(
+        max_length=128,
+        blank=True,
+        default="",
+        db_comment="位置快照 POI 名称；可为空",
+    )
+    captured_at = models.DateTimeField(db_comment="客户端位置采集时间")
+    created_at = models.DateTimeField(auto_now_add=True, db_comment="位置快照保存时间")
+
+    class Meta:
+        db_table = "messaging_message_locations"
+        db_table_comment = "聊天位置消息敏感位置快照表"
 
 
 class MessagingConnectionTicket(models.Model):

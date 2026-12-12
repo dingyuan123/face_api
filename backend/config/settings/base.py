@@ -131,6 +131,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "backend.referrals.tasks.cleanup_referral_visits_task",
         "schedule": timedelta(hours=24),
     },
+    "expire-pending-accept-orders": {
+        "task": "backend.orders.tasks.expire_pending_accept_orders_task",
+        "schedule": timedelta(minutes=1),
+    },
 }
 CHANNEL_LAYERS = {
     "default": {
@@ -323,6 +327,31 @@ ENABLE_DEV_WALLET_TOPUP = get_bool(
     ENVIRONMENT != "production",
 )
 REVIEW_WINDOW_DAYS = get_int("REVIEW_WINDOW_DAYS", 7)
+CONTACT_UNLOCK_ENABLED = get_bool("CONTACT_UNLOCK_ENABLED", True)
+CONTACT_UNLOCK_AMOUNT_MINOR = get_int("CONTACT_UNLOCK_AMOUNT_MINOR", 690)
+CONTACT_UNLOCK_TITLE = (
+    get_text("CONTACT_UNLOCK_TITLE", "支付诚意匹配金，解锁联系方式")
+    or "支付诚意匹配金，解锁联系方式"
+)
+CONTACT_UNLOCK_DESCRIPTION = (
+    get_text(
+        "CONTACT_UNLOCK_DESCRIPTION",
+        "支付后可直接联系服务者，双方自行协商结伴项目、时间与地点。",
+    )
+    or "支付后可直接联系服务者，双方自行协商结伴项目、时间与地点。"
+)
+CONTACT_UNLOCK_NOTE = (
+    get_text(
+        "CONTACT_UNLOCK_NOTE",
+        "此费用为平台信息匹配服务费，一经解锁不予退还。",
+    )
+    or "此费用为平台信息匹配服务费，一经解锁不予退还。"
+)
+CONTACT_UNLOCK_SUCCESS_TEXT = (
+    get_text("CONTACT_UNLOCK_SUCCESS_TEXT", "解锁成功，已获得直接沟通权限。")
+    or "解锁成功，已获得直接沟通权限。"
+)
+ORDER_ACCEPT_TIMEOUT_MINUTES = get_int("ORDER_ACCEPT_TIMEOUT_MINUTES", 30)
 REVIEW_AUTO_POSITIVE_ENABLED = get_bool("REVIEW_AUTO_POSITIVE_ENABLED", False)
 PAYOUT_VERIFICATION_MODE = get_text("PAYOUT_VERIFICATION_MODE", "MOCK") or "MOCK"
 PAYOUT_MODE = get_text("PAYOUT_MODE", "MOCK_MANUAL_REVIEW") or "MOCK_MANUAL_REVIEW"
