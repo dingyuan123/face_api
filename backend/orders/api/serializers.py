@@ -183,6 +183,8 @@ class OrderPriceSerializer(serializers.Serializer):
     original_amount_minor = serializers.IntegerField(
         help_text="按服务标准时长折算的优惠前服务原价，单位为分"
     )
+    extension_duration_minutes = serializers.IntegerField(help_text="续单补时累计分钟数")
+    extension_amount_minor = serializers.IntegerField(help_text="续单补时累计金额，单位为分")
     discount_amount_minor = serializers.IntegerField(help_text="折扣金额，单位为分")
     platform_fee_amount_minor = serializers.IntegerField(help_text="平台服务费，单位为分")
     platform_commission_amount_minor = serializers.IntegerField(
@@ -497,3 +499,73 @@ class OrderRefundRetryRequestSerializer(serializers.Serializer):
         min_value=1,
         help_text="退款申请当前版本号",
     )
+
+
+class OrderExtensionQuoteRequestSerializer(serializers.Serializer):
+    """当前订单续单补时试算请求。"""
+
+    extend_duration_minutes = serializers.IntegerField(min_value=1, help_text="本次延长分钟数")
+    expected_order_version = serializers.IntegerField(min_value=1, help_text="当前订单版本号")
+
+
+class OrderExtensionQuoteResponseSerializer(serializers.Serializer):
+    """续单补时试算响应。"""
+
+    order_no = serializers.UUIDField(help_text="原订单 UUID")
+    status = serializers.CharField(help_text="当前订单状态")
+    original_end_at = serializers.DateTimeField(help_text="原订单结束时间")
+    new_end_at = serializers.DateTimeField(help_text="补时后的新结束时间")
+    extend_duration_minutes = serializers.IntegerField(help_text="本次延长分钟数")
+    unit_amount_minor = serializers.IntegerField(help_text="服务标准时长价格，单位为分")
+    booking_unit_count = serializers.FloatField(help_text="按服务标准时长折算的补时数量")
+    amount_minor = serializers.IntegerField(help_text="补时金额，单位为分")
+    total_amount_minor = serializers.IntegerField(help_text="补时后订单累计原价，单位为分")
+    order_version = serializers.IntegerField(help_text="当前订单版本号")
+
+
+class OrderExtensionCreateRequestSerializer(OrderExtensionQuoteRequestSerializer):
+    """当前订单续单补时申请请求。"""
+
+    payment_method = serializers.ChoiceField(
+        choices=["BALANCE", "WECHAT_APP", "ALIPAY_APP"],
+        default="BALANCE",
+        help_text="补时支付方式",
+    )
+
+
+class OrderExtensionAcceptRequestSerializer(serializers.Serializer):
+    """服务者确认续单补时请求。"""
+
+    expected_version = serializers.IntegerField(min_value=1, help_text="补时记录版本号")
+
+
+class OrderExtensionPayRequestSerializer(serializers.Serializer):
+    """续单补时支付请求。"""
+
+    payment_method = serializers.ChoiceField(
+        choices=["BALANCE", "WECHAT_APP", "ALIPAY_APP"],
+        default="BALANCE",
+        help_text="补时支付方式",
+    )
+
+
+class OrderExtensionResponseSerializer(serializers.Serializer):
+    """续单补时状态和支付摘要。"""
+
+    extension_no = serializers.UUIDField(help_text="补时业务 UUID")
+    order_no = serializers.UUIDField(help_text="原订单 UUID")
+    status = serializers.CharField(help_text="补时状态")
+    requested_duration_minutes = serializers.IntegerField(help_text="本次延长分钟数")
+    start_at = serializers.DateTimeField(help_text="补时开始时间")
+    end_at = serializers.DateTimeField(help_text="补时后的订单结束时间")
+    amount_minor = serializers.IntegerField(help_text="补时金额，单位为分")
+    platform_commission_amount_minor = serializers.IntegerField(
+        help_text="补时平台佣金快照，单位为分"
+    )
+    payment = serializers.DictField(allow_null=True, help_text="补时支付单摘要")
+    accepted_at = serializers.DateTimeField(allow_null=True, help_text="服务者确认时间")
+    paid_at = serializers.DateTimeField(allow_null=True, help_text="支付成功时间")
+    reject_reason = serializers.CharField(help_text="拒绝原因")
+    version = serializers.IntegerField(help_text="补时记录版本号")
+    created_at = serializers.DateTimeField(help_text="补时申请创建时间")
+    updated_at = serializers.DateTimeField(help_text="补时申请最近更新时间")

@@ -6179,6 +6179,163 @@ paths:
               schema:
                 $ref: '#/components/schemas/ConversationResponse'
           description: ''
+  /api/v1/orders/{order_no}/extensions/:
+    post:
+      operationId: v1_orders_extensions_create
+      description: 创建当前订单续单补时申请。
+      summary: 创建订单续单补时
+      parameters:
+      - in: path
+        name: order_no
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - App端｜订单与售后
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderExtensionCreateRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OrderExtensionCreateRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OrderExtensionCreateRequestRequest'
+        required: true
+      security:
+      - BearerTokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderExtensionResponse'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderExtensionResponse'
+          description: ''
+  /api/v1/orders/{order_no}/extensions/{extension_no}/accept/:
+    post:
+      operationId: v1_orders_extensions_accept_create
+      description: 服务者确认续单补时。
+      summary: 服务者确认订单续单补时
+      parameters:
+      - in: path
+        name: extension_no
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: order_no
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - App端｜订单与售后
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderExtensionAcceptRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OrderExtensionAcceptRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OrderExtensionAcceptRequestRequest'
+        required: true
+      security:
+      - BearerTokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderExtensionResponse'
+          description: ''
+  /api/v1/orders/{order_no}/extensions/{extension_no}/pay/:
+    post:
+      operationId: v1_orders_extensions_pay_create
+      description: 支付订单续单补时。
+      summary: 支付订单续单补时
+      parameters:
+      - in: path
+        name: extension_no
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: order_no
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - App端｜订单与售后
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderExtensionPayRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OrderExtensionPayRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OrderExtensionPayRequestRequest'
+      security:
+      - BearerTokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderExtensionResponse'
+          description: ''
+  /api/v1/orders/{order_no}/extensions/quote/:
+    post:
+      operationId: v1_orders_extensions_quote_create
+      description: 试算当前订单续单补时金额。
+      summary: 试算订单续单补时
+      parameters:
+      - in: path
+        name: order_no
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - App端｜订单与售后
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderExtensionQuoteRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OrderExtensionQuoteRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OrderExtensionQuoteRequestRequest'
+        required: true
+      security:
+      - BearerTokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderExtensionQuoteResponse'
+          description: ''
   /api/v1/orders/{order_no}/pay/:
     post:
       operationId: v1_orders_pay_create
@@ -16593,6 +16750,204 @@ components:
       - nickname
       - phone_display
       - user_public_id
+    OrderExtensionAcceptRequestRequest:
+      type: object
+      description: 服务者确认续单补时请求。
+      properties:
+        expected_version:
+          type: integer
+          minimum: 1
+          description: 补时记录版本号
+      required:
+      - expected_version
+    OrderExtensionCreateRequestRequest:
+      type: object
+      description: 当前订单续单补时申请请求。
+      properties:
+        extend_duration_minutes:
+          type: integer
+          minimum: 1
+          description: 本次延长分钟数
+        expected_order_version:
+          type: integer
+          minimum: 1
+          description: 当前订单版本号
+        payment_method:
+          enum:
+          - BALANCE
+          - WECHAT_APP
+          - ALIPAY_APP
+          type: string
+          x-spec-enum-id: f081f3dc8a04686b
+          default: BALANCE
+          description: |-
+            补时支付方式
+
+            * `BALANCE` - BALANCE
+            * `WECHAT_APP` - WECHAT_APP
+            * `ALIPAY_APP` - ALIPAY_APP
+      required:
+      - expected_order_version
+      - extend_duration_minutes
+    OrderExtensionPayRequestRequest:
+      type: object
+      description: 续单补时支付请求。
+      properties:
+        payment_method:
+          enum:
+          - BALANCE
+          - WECHAT_APP
+          - ALIPAY_APP
+          type: string
+          x-spec-enum-id: f081f3dc8a04686b
+          default: BALANCE
+          description: |-
+            补时支付方式
+
+            * `BALANCE` - BALANCE
+            * `WECHAT_APP` - WECHAT_APP
+            * `ALIPAY_APP` - ALIPAY_APP
+    OrderExtensionQuoteRequestRequest:
+      type: object
+      description: 当前订单续单补时试算请求。
+      properties:
+        extend_duration_minutes:
+          type: integer
+          minimum: 1
+          description: 本次延长分钟数
+        expected_order_version:
+          type: integer
+          minimum: 1
+          description: 当前订单版本号
+      required:
+      - expected_order_version
+      - extend_duration_minutes
+    OrderExtensionQuoteResponse:
+      type: object
+      description: 续单补时试算响应。
+      properties:
+        order_no:
+          type: string
+          format: uuid
+          description: 原订单 UUID
+        status:
+          type: string
+          description: 当前订单状态
+        original_end_at:
+          type: string
+          format: date-time
+          description: 原订单结束时间
+        new_end_at:
+          type: string
+          format: date-time
+          description: 补时后的新结束时间
+        extend_duration_minutes:
+          type: integer
+          description: 本次延长分钟数
+        unit_amount_minor:
+          type: integer
+          description: 服务标准时长价格，单位为分
+        booking_unit_count:
+          type: number
+          format: double
+          description: 按服务标准时长折算的补时数量
+        amount_minor:
+          type: integer
+          description: 补时金额，单位为分
+        total_amount_minor:
+          type: integer
+          description: 补时后订单累计原价，单位为分
+        order_version:
+          type: integer
+          description: 当前订单版本号
+      required:
+      - amount_minor
+      - booking_unit_count
+      - extend_duration_minutes
+      - new_end_at
+      - order_no
+      - order_version
+      - original_end_at
+      - status
+      - total_amount_minor
+      - unit_amount_minor
+    OrderExtensionResponse:
+      type: object
+      description: 续单补时状态和支付摘要。
+      properties:
+        extension_no:
+          type: string
+          format: uuid
+          description: 补时业务 UUID
+        order_no:
+          type: string
+          format: uuid
+          description: 原订单 UUID
+        status:
+          type: string
+          description: 补时状态
+        requested_duration_minutes:
+          type: integer
+          description: 本次延长分钟数
+        start_at:
+          type: string
+          format: date-time
+          description: 补时开始时间
+        end_at:
+          type: string
+          format: date-time
+          description: 补时后的订单结束时间
+        amount_minor:
+          type: integer
+          description: 补时金额，单位为分
+        platform_commission_amount_minor:
+          type: integer
+          description: 补时平台佣金快照，单位为分
+        payment:
+          type: object
+          additionalProperties: {}
+          nullable: true
+          description: 补时支付单摘要
+        accepted_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 服务者确认时间
+        paid_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 支付成功时间
+        reject_reason:
+          type: string
+          description: 拒绝原因
+        version:
+          type: integer
+          description: 补时记录版本号
+        created_at:
+          type: string
+          format: date-time
+          description: 补时申请创建时间
+        updated_at:
+          type: string
+          format: date-time
+          description: 补时申请最近更新时间
+      required:
+      - accepted_at
+      - amount_minor
+      - created_at
+      - end_at
+      - extension_no
+      - order_no
+      - paid_at
+      - payment
+      - platform_commission_amount_minor
+      - reject_reason
+      - requested_duration_minutes
+      - start_at
+      - status
+      - updated_at
+      - version
     OrderMeetingLocation:
       type: object
       description: 订单见面地点快照，不含用户当前位置。
@@ -16758,6 +17113,12 @@ components:
         original_amount_minor:
           type: integer
           description: 按服务标准时长折算的优惠前服务原价，单位为分
+        extension_duration_minutes:
+          type: integer
+          description: 续单补时累计分钟数
+        extension_amount_minor:
+          type: integer
+          description: 续单补时累计金额，单位为分
         discount_amount_minor:
           type: integer
           description: 折扣金额，单位为分
@@ -16779,6 +17140,8 @@ components:
       required:
       - currency
       - discount_amount_minor
+      - extension_amount_minor
+      - extension_duration_minutes
       - original_amount_minor
       - paid_amount_minor
       - payable_amount_minor

@@ -187,6 +187,14 @@ class Order(models.Model):
         blank=True,
         db_comment="服务者接单截止时间；超过后订单自动过期",
     )
+    extension_duration_minutes = models.PositiveIntegerField(
+        default=0,
+        db_comment="已支付的续单补时累计分钟数",
+    )
+    extension_amount_minor = models.BigIntegerField(
+        default=0,
+        db_comment="已支付的续单补时累计金额，单位为分",
+    )
 
     class Meta:
         db_table = "orders"
@@ -215,6 +223,111 @@ class Order(models.Model):
                 name="idx_order_provider_time_range",
             ),
         ]
+
+
+class OrderExtension(models.Model):
+    """当前订单延长服务时间的补时申请和支付记录。"""
+
+    class Status(models.TextChoices):
+        PENDING_ACCEPT = "PENDING_ACCEPT", "待服务者确认"
+        PENDING_PAYMENT = "PENDING_PAYMENT", "待支付"
+        PAID = "PAID", "已支付并生效"
+        CANCELED = "CANCELED", "已取消"
+        REJECTED = "REJECTED", "服务者已拒绝"
+        REFUNDED = "REFUNDED", "已退款"
+
+    id = models.BigAutoField(primary_key=True, db_comment="订单补时自增主键")
+    extension_no = models.UUIDField(
+        default=uuid.uuid4,
+        unique=True,
+        editable=False,
+        db_comment="对外补时业务 UUID",
+    )
+    order = models.ForeignKey(
+        Order,
+        on_delete=models.PROTECT,
+        related_name="extensions",
+        db_comment="被延长的预约订单",
+    )
+    requested_duration_minutes = models.PositiveIntegerField(
+        db_comment="本次请求延长的分钟数",
+    )
+    start_at = models.DateTimeField(db_comment="补时开始时间，等于原订单结束时间")
+    end_at = models.DateTimeField(db_comment="补时完成后的订单新结束时间")
+    amount_minor = models.BigIntegerField(db_comment="本次补时应收金额，单位为分")
+    platform_commission_amount_minor = models.BigIntegerField(
+        default=0,
+        db_comment="本次补时对应的平台佣金快照，单位为分",
+    )
+    status = models.CharField(
+        max_length=32,
+        choices=Status.choices,
+        default=Status.PENDING_ACCEPT,
+        db_comment="补时申请状态",
+    )
+    payment = models.ForeignKey(
+        "payments.Payment",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="order_extensions",
+        db_comment="补时支付单",
+    )
+    idempotency_key = models.CharField(
+        max_length=128,
+        null=True,
+        blank=True,
+        db_comment="补时创建请求幂等键，按订单隔离",
+    )
+    request_fingerprint = models.CharField(
+        max_length=64,
+        db_comment="补时请求一致性摘要",
+    )
+    accepted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="accepted_order_extensions",
+        db_comment="确认补时的服务者用户",
+    )
+    accepted_at = models.DateTimeField(null=True, blank=True, db_comment="服务者确认时间")
+    paid_at = models.DateTimeField(null=True, blank=True, db_comment="补时支付成功时间")
+    canceled_at = models.DateTimeField(null=True, blank=True, db_comment="补时取消时间")
+    reject_reason = models.CharField(
+        max_length=500,
+        blank=True,
+        default="",
+        db_comment="服务者拒绝补时原因",
+    )
+    version = models.PositiveIntegerField(default=1, db_comment="补时记录乐观锁版本号")
+    created_at = models.DateTimeField(auto_now_add=True, db_comment="补时申请创建时间")
+    updated_at = models.DateTimeField(auto_now=True, db_comment="补时申请最近更新时间")
+
+    class Meta:
+        db_table = "order_extensions"
+        db_table_comment = "预约订单续单补时申请和支付记录表"
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.UniqueConstraint(
+                fields=["order", "idempotency_key"],
+                name="uniq_order_extension_order_idempotency",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(requested_duration_minutes__gt=0),
+                name="check_order_extension_duration_positive",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(amount_minor__gt=0),
+                name="check_order_extension_amount_positive",
+            ),
+        ]
+        indexes: ClassVar[list[models.Index]] = [
+            models.Index(fields=["order", "status", "created_at"]),
+            models.Index(fields=["status", "created_at"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"OrderExtension({self.extension_no})"
 
 
 class OrderScheduleSlot(models.Model):

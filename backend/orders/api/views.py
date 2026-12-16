@@ -15,6 +15,12 @@ from backend.common.exceptions import ApiError
 from backend.orders.api.serializers import (
     OrderActionRequestSerializer,
     OrderCreateRequestSerializer,
+    OrderExtensionAcceptRequestSerializer,
+    OrderExtensionCreateRequestSerializer,
+    OrderExtensionPayRequestSerializer,
+    OrderExtensionQuoteRequestSerializer,
+    OrderExtensionQuoteResponseSerializer,
+    OrderExtensionResponseSerializer,
     OrderPayRequestSerializer,
     OrderPayResponseSerializer,
     OrderQuoteRequestSerializer,
@@ -29,10 +35,12 @@ from backend.orders.api.serializers import (
     OrderVersionRequestSerializer,
 )
 from backend.orders.services import (
+    accept_order_extension,
     approve_order_refund_request,
     cancel_order,
     cancel_order_refund_request,
     create_order,
+    create_order_extension,
     create_order_refund_request,
     list_admin_refund_requests,
     list_order_refund_requests,
@@ -40,7 +48,9 @@ from backend.orders.services import (
     order_payload,
     order_summary,
     pay_order,
+    pay_order_extension,
     quote_order,
+    quote_order_extension,
     reject_order,
     reject_order_refund_request,
     retry_order_refund_request,
@@ -78,6 +88,101 @@ class OrderQuoteView(APIView):
                 coupon_no=str(serializer.validated_data["coupon_no"])
                 if serializer.validated_data.get("coupon_no")
                 else None,
+            )
+        )
+
+
+class OrderExtensionQuoteView(APIView):
+    """试算当前订单续单补时金额。"""
+
+    authentication_classes: ClassVar[list[type[BaseAuthentication]]] = [BearerTokenAuthentication]
+    permission_classes: ClassVar[list[type[BasePermission]]] = [IsAuthenticated]
+
+    @extend_schema(
+        summary="试算订单续单补时",
+        request=OrderExtensionQuoteRequestSerializer,
+        responses={200: OrderExtensionQuoteResponseSerializer},
+    )
+    def post(self, request: Request, order_no: str) -> Response:
+        serializer = OrderExtensionQuoteRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return Response(
+            quote_order_extension(
+                user=request.user,
+                order_no=order_no,
+                extend_duration_minutes=serializer.validated_data["extend_duration_minutes"],
+                expected_order_version=serializer.validated_data["expected_order_version"],
+            )
+        )
+
+
+class OrderExtensionCreateView(APIView):
+    """创建当前订单续单补时申请。"""
+
+    authentication_classes: ClassVar[list[type[BaseAuthentication]]] = [BearerTokenAuthentication]
+    permission_classes: ClassVar[list[type[BasePermission]]] = [IsAuthenticated]
+
+    @extend_schema(
+        summary="创建订单续单补时",
+        request=OrderExtensionCreateRequestSerializer,
+        responses={200: OrderExtensionResponseSerializer, 201: OrderExtensionResponseSerializer},
+    )
+    def post(self, request: Request, order_no: str) -> Response:
+        serializer = OrderExtensionCreateRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        result = create_order_extension(
+            user=request.user,
+            order_no=order_no,
+            extend_duration_minutes=serializer.validated_data["extend_duration_minutes"],
+            expected_order_version=serializer.validated_data["expected_order_version"],
+            idempotency_key=request.headers.get("Idempotency-Key"),
+        )
+        return Response(result, status=200 if result.get("reused") else 201)
+
+
+class OrderExtensionAcceptView(APIView):
+    """服务者确认续单补时。"""
+
+    authentication_classes: ClassVar[list[type[BaseAuthentication]]] = [BearerTokenAuthentication]
+    permission_classes: ClassVar[list[type[BasePermission]]] = [IsAuthenticated]
+
+    @extend_schema(
+        summary="服务者确认订单续单补时",
+        request=OrderExtensionAcceptRequestSerializer,
+        responses={200: OrderExtensionResponseSerializer},
+    )
+    def post(self, request: Request, order_no: str, extension_no: str) -> Response:
+        serializer = OrderExtensionAcceptRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return Response(
+            accept_order_extension(
+                user=request.user,
+                extension_no=extension_no,
+                expected_version=serializer.validated_data["expected_version"],
+            )
+        )
+
+
+class OrderExtensionPayView(APIView):
+    """支付订单续单补时。"""
+
+    authentication_classes: ClassVar[list[type[BaseAuthentication]]] = [BearerTokenAuthentication]
+    permission_classes: ClassVar[list[type[BasePermission]]] = [IsAuthenticated]
+
+    @extend_schema(
+        summary="支付订单续单补时",
+        request=OrderExtensionPayRequestSerializer,
+        responses={200: OrderExtensionResponseSerializer},
+    )
+    def post(self, request: Request, order_no: str, extension_no: str) -> Response:
+        serializer = OrderExtensionPayRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return Response(
+            pay_order_extension(
+                user=request.user,
+                extension_no=extension_no,
+                payment_method=serializer.validated_data["payment_method"],
+                idempotency_key=request.headers.get("Idempotency-Key"),
             )
         )
 

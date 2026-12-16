@@ -10,14 +10,19 @@ from rest_framework.test import APIClient
 from backend.catalog.models import ProviderService
 from backend.common.exceptions import ApiError
 from backend.locations.services import build_location_selection_token
-from backend.orders.models import Order
+from backend.orders.models import Order, OrderExtension
 from backend.orders.services import (
     create_order,
+    create_order_extension,
     expire_pending_accept_orders,
     pay_order,
+    pay_order_extension,
     quote_order,
+    quote_order_extension,
+    transition_order,
 )
 from backend.providers.models import ProviderProfile
+from backend.wallets.services import admin_top_up_wallet
 from tests.test_booking_flow import (
     auth_headers,
     create_customer,
@@ -101,6 +106,88 @@ def test_time_range_booking_calculates_30_minute_service_price() -> None:
     assert quote["original_amount_minor"] == 6800
     assert created.order.original_price_amount_minor == 6800
     assert created.order.duration_minutes == 30
+
+
+def test_order_extension_extends_current_order_and_charges_delta() -> None:
+    """履约中订单补时后延长结束时间，并按服务标准时长收取补时金额。"""
+
+    _provider, service, _ = create_provider_fixture("order-extension-provider")
+    ProviderService.objects.filter(pk=service.pk).update(
+        duration_minutes=30,
+        price_amount_minor=6800,
+    )
+    service.refresh_from_db()
+    admin = create_user("order-extension-admin", is_staff=True)
+    customer = create_customer("order-extension-customer", admin)
+    admin_top_up_wallet(
+        target_user=customer,
+        created_by=admin,
+        amount_minor=10000,
+        reason="续单补时测试充值",
+        idempotency_key="order-extension-topup-1",
+    )
+    start_at = (timezone.now() + timedelta(days=1)).replace(
+        minute=0,
+        second=0,
+        microsecond=0,
+    )
+    created = create_order(
+        user=customer,
+        service_id=str(service.public_id),
+        start_at=start_at,
+        duration_minutes=30,
+        note="续单测试",
+        expected_service_version=service.version,
+        idempotency_key="order-extension-base-1",
+    )
+    paid = pay_order(
+        user=customer,
+        order_no=str(created.order.order_no),
+        expected_version=created.order.version,
+    )
+    accepted = transition_order(
+        user=service.provider_user,
+        order_no=str(created.order.order_no),
+        expected_version=paid["order"]["version"],
+        action="accept",
+    )
+    started = transition_order(
+        user=service.provider_user,
+        order_no=str(created.order.order_no),
+        expected_version=accepted.version,
+        action="start",
+    )
+    quote = quote_order_extension(
+        user=customer,
+        order_no=str(created.order.order_no),
+        extend_duration_minutes=30,
+        expected_order_version=started.version,
+    )
+    extension = create_order_extension(
+        user=customer,
+        order_no=str(created.order.order_no),
+        extend_duration_minutes=30,
+        expected_order_version=started.version,
+        idempotency_key="order-extension-create-1",
+    )
+    paid_extension = pay_order_extension(
+        user=customer,
+        extension_no=extension["extension_no"],
+        idempotency_key="order-extension-pay-1",
+    )
+
+    created.order.refresh_from_db()
+    saved_extension = OrderExtension.objects.get(extension_no=extension["extension_no"])
+    assert quote["amount_minor"] == service.price_amount_minor
+    assert quote["new_end_at"] == start_at + timedelta(minutes=60)
+    assert extension["status"] == "PENDING_PAYMENT"
+    assert paid_extension["status"] == "PAID"
+    assert saved_extension.paid_at is not None
+    assert created.order.duration_minutes == 60
+    assert created.order.scheduled_end_at == start_at + timedelta(minutes=60)
+    assert created.order.extension_duration_minutes == 30
+    assert created.order.extension_amount_minor == service.price_amount_minor
+    assert created.order.paid_amount_minor == service.price_amount_minor * 2
 
 
 def test_time_range_booking_rejects_overlapping_orders() -> None:

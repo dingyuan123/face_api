@@ -552,3 +552,10 @@
 
 - `[DESIGN][2026-12-11]` `POST /api/v1/orders/quotes/`、`POST /api/v1/orders/` 的 `duration_minutes` 支持任意正分钟数，不再限制为 60 分钟倍数。
 - `[DESIGN]` 报价返回 `pricing_unit=SERVICE_UNIT`、`unit_amount_minor`、`booking_unit_count`；`booking_unit_count = duration_minutes / service.duration_minutes`，金额按服务标准时长折算。
+
+
+## 35. 当前订单续单补时
+
+- `[DESIGN][2026-12-16]` `POST /api/v1/orders/{order_no}/extensions/quote/` 试算补时金额和新结束时间。
+- `[DESIGN]` `POST /api/v1/orders/{order_no}/extensions/` 创建补时申请；`POST /api/v1/orders/{order_no}/extensions/{extension_no}/accept/` 供服务者确认。
+- `[DESIGN]` `POST /api/v1/orders/{order_no}/extensions/{extension_no}/pay/` 支付补时；支持余额、微信 App 和支付宝 App，支付成功后订单立即延长时间。

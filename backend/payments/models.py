@@ -19,6 +19,7 @@ class Payment(models.Model):
         ORDER = "ORDER", "预约订单"
         MEMBERSHIP_PURCHASE = "MEMBERSHIP_PURCHASE", "会员购买"
         CONTACT_UNLOCK = "CONTACT_UNLOCK", "信息匹配金"
+        ORDER_EXTENSION = "ORDER_EXTENSION", "预约订单补时"
 
     class Status(models.TextChoices):
         PENDING = "PENDING", "待支付"
@@ -126,7 +127,7 @@ class Payment(models.Model):
             ),
             models.UniqueConstraint(
                 fields=["order_no", "status"],
-                condition=models.Q(status="SUCCESS"),
+                condition=models.Q(status="SUCCESS", business_type="ORDER"),
                 name="uniq_payment_successful_order",
             ),
             models.UniqueConstraint(

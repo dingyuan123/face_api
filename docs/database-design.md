@@ -288,3 +288,9 @@
 
 - `[DESIGN]` `provider_applications.service_project_codes` 保存入驻时选择的平台服务项目代码快照；审核通过据此生成 `provider_services`，保证审核前后业务意图一致。
 - `[DESIGN]` 生成的服务保留 `source_project_code/source_project_version`，后续平台项目修改不覆盖已生成服务和历史订单。
+
+
+## 2.16 订单续单补时
+
+- `[DESIGN]` `order_extensions` 保存补时业务号、原订单、请求分钟数、原结束时间、新结束时间、补时金额、支付单、确认/支付状态和幂等键。
+- `[DESIGN]` `orders` 新增累计 `extension_duration_minutes/extension_amount_minor`，补时支付成功后更新订单总时长、总应付和总已支付金额；原订单历史由补时记录和支付流水追溯。

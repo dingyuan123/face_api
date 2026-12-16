@@ -28,7 +28,13 @@ from backend.common.errors import ERROR_MESSAGES, ErrorCode
 from backend.common.exceptions import ApiError
 from backend.locations.services import decode_location_selection_token
 from backend.media.services import get_media_payloads
-from backend.orders.models import Order, OrderRefundRequest, OrderScheduleSlot, OrderStatusLog
+from backend.orders.models import (
+    Order,
+    OrderExtension,
+    OrderRefundRequest,
+    OrderScheduleSlot,
+    OrderStatusLog,
+)
 from backend.payments.models import Payment, Refund
 from backend.payments.services import (
     charge_wallet_for_order,
@@ -919,6 +925,8 @@ def order_payload(
         "price": {
             "currency": order.currency,
             "original_amount_minor": order.original_price_amount_minor,
+            "extension_duration_minutes": order.extension_duration_minutes,
+            "extension_amount_minor": order.extension_amount_minor,
             "discount_amount_minor": order.discount_amount_minor,
             "platform_fee_amount_minor": order.platform_fee_amount_minor,
             "platform_commission_amount_minor": order.platform_commission_amount_minor,
@@ -2562,3 +2570,373 @@ def retry_order_refund_request(
             ]
         )
         return _refund_request_payload(refund_request)
+
+
+def _extension_amount_minor(service: ProviderService, duration_minutes: int) -> int:
+    """按服务标准时长折算续单补时金额。"""
+
+    if service.duration_minutes <= 0:
+        raise _invalid("service_id", "服务标准时长无效")
+    return int(
+        (
+            Decimal(service.price_amount_minor)
+            * Decimal(duration_minutes)
+            / Decimal(service.duration_minutes)
+        ).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+    )
+
+
+def _extension_overlap_exists(order: Order, *, start_at: datetime, end_at: datetime) -> bool:
+    """检查补时区间是否与其他订单冲突，排除当前订单自身。"""
+
+    active_statuses = [
+        Order.Status.PENDING_PAYMENT,
+        Order.Status.PENDING_ACCEPT,
+        Order.Status.PENDING_SERVICE,
+        Order.Status.IN_SERVICE,
+        Order.Status.PENDING_CONFIRM,
+    ]
+    return (
+        Order.objects.filter(provider_user=order.provider_user, status__in=active_statuses)
+        .exclude(pk=order.pk)
+        .filter(
+            Q(scheduled_start_at__lt=end_at, scheduled_end_at__gt=start_at)
+            | Q(schedule_slot__start_at__lt=end_at, schedule_slot__end_at__gt=start_at)
+            | Q(
+                order_schedule_slots__schedule_slot__start_at__lt=end_at,
+                order_schedule_slots__schedule_slot__end_at__gt=start_at,
+            )
+        )
+        .exists()
+    )
+
+
+def _extension_payload(
+    extension: OrderExtension, request: HttpRequest | None = None
+) -> dict[str, Any]:
+    """返回补时申请安全摘要。"""
+
+    return {
+        "extension_no": str(extension.extension_no),
+        "order_no": str(extension.order.order_no),
+        "status": extension.status,
+        "requested_duration_minutes": extension.requested_duration_minutes,
+        "start_at": extension.start_at,
+        "end_at": extension.end_at,
+        "amount_minor": extension.amount_minor,
+        "platform_commission_amount_minor": extension.platform_commission_amount_minor,
+        "payment": payment_payload(extension.payment) if extension.payment_id else None,
+        "accepted_at": extension.accepted_at,
+        "paid_at": extension.paid_at,
+        "reject_reason": extension.reject_reason,
+        "version": extension.version,
+        "created_at": extension.created_at,
+        "updated_at": extension.updated_at,
+    }
+
+
+def quote_order_extension(
+    *,
+    user: User,
+    order_no: str,
+    extend_duration_minutes: int,
+    expected_order_version: int,
+) -> dict[str, Any]:
+    """试算当前订单续单补时金额和新结束时间。"""
+
+    order = (
+        Order.objects.select_related("service", "service__category", "provider_user")
+        .filter(order_no=order_no, user=user)
+        .first()
+    )
+    if order is None:
+        raise _invalid("order_no", "订单不存在")
+    if order.status not in {Order.Status.PENDING_SERVICE, Order.Status.IN_SERVICE}:
+        raise _invalid("order_status", "当前订单状态不允许续单")
+    if order.version != expected_order_version:
+        raise ApiError(
+            ErrorCode.ORDER_VERSION_CONFLICT,
+            ERROR_MESSAGES[ErrorCode.ORDER_VERSION_CONFLICT],
+            status_code=409,
+        )
+    if order.service is None or order.scheduled_end_at is None:
+        raise _invalid("order_no", "当前订单不是可续单的时间区间订单")
+    duration = int(extend_duration_minutes)
+    if duration <= 0:
+        raise _invalid("extend_duration_minutes", "续单时长必须大于 0")
+    start_at = order.scheduled_end_at
+    end_at = start_at + timedelta(minutes=duration)
+    if _extension_overlap_exists(order, start_at=start_at, end_at=end_at):
+        raise _invalid("extend_duration_minutes", "补时后的时间与其他预约冲突")
+    amount_minor = _extension_amount_minor(order.service, duration)
+    return {
+        "order_no": str(order.order_no),
+        "status": order.status,
+        "original_end_at": start_at,
+        "new_end_at": end_at,
+        "extend_duration_minutes": duration,
+        "unit_amount_minor": order.service.price_amount_minor,
+        "booking_unit_count": round(duration / order.service.duration_minutes, 6),
+        "amount_minor": amount_minor,
+        "total_amount_minor": order.original_price_amount_minor + amount_minor,
+        "order_version": order.version,
+    }
+
+
+def create_order_extension(
+    *,
+    user: User,
+    order_no: str,
+    extend_duration_minutes: int,
+    expected_order_version: int,
+    idempotency_key: str | None = None,
+) -> dict[str, Any]:
+    """创建当前订单补时申请；履约中自动接受，待履约需服务者确认。"""
+
+    normalized_key = _normalize_idempotency_key(idempotency_key, "order-extension")
+    quote = quote_order_extension(
+        user=user,
+        order_no=order_no,
+        extend_duration_minutes=extend_duration_minutes,
+        expected_order_version=expected_order_version,
+    )
+    order = Order.objects.get(order_no=order_no)
+    fingerprint = sensitive_fingerprint(
+        {
+            "order_no": str(order.order_no),
+            "extend_duration_minutes": int(extend_duration_minutes),
+            "expected_order_version": expected_order_version,
+        }
+    )
+    try:
+        with transaction.atomic():
+            existing = OrderExtension.objects.filter(
+                order=order,
+                idempotency_key=normalized_key,
+            ).first()
+            if existing:
+                if existing.request_fingerprint != fingerprint:
+                    raise ApiError(
+                        ErrorCode.ORDER_IDEMPOTENCY_CONFLICT,
+                        ERROR_MESSAGES[ErrorCode.ORDER_IDEMPOTENCY_CONFLICT],
+                        status_code=409,
+                    )
+                return {**_extension_payload(existing), "reused": True}
+            status = (
+                OrderExtension.Status.PENDING_PAYMENT
+                if order.status == Order.Status.IN_SERVICE
+                else OrderExtension.Status.PENDING_ACCEPT
+            )
+            extension = OrderExtension.objects.create(
+                order=order,
+                requested_duration_minutes=int(extend_duration_minutes),
+                start_at=quote["original_end_at"],
+                end_at=quote["new_end_at"],
+                amount_minor=quote["amount_minor"],
+                platform_commission_amount_minor=_platform_commission_amount(quote["amount_minor"]),
+                status=status,
+                accepted_by=order.provider_user
+                if status == OrderExtension.Status.PENDING_PAYMENT
+                else None,
+                accepted_at=timezone.now()
+                if status == OrderExtension.Status.PENDING_PAYMENT
+                else None,
+                idempotency_key=normalized_key,
+                request_fingerprint=fingerprint,
+            )
+            return {**_extension_payload(extension), "reused": False}
+    except IntegrityError as exc:
+        existing = OrderExtension.objects.filter(
+            order=order, idempotency_key=normalized_key
+        ).first()
+        if existing and existing.request_fingerprint == fingerprint:
+            return {**_extension_payload(existing), "reused": True}
+        raise ApiError(
+            ErrorCode.ORDER_IDEMPOTENCY_CONFLICT,
+            ERROR_MESSAGES[ErrorCode.ORDER_IDEMPOTENCY_CONFLICT],
+            status_code=409,
+        ) from exc
+
+
+def accept_order_extension(
+    *,
+    user: User,
+    extension_no: str,
+    expected_version: int,
+) -> dict[str, Any]:
+    """服务者确认续单补时，确认后进入支付阶段。"""
+
+    try:
+        extension_uuid = uuid.UUID(str(extension_no))
+    except ValueError:
+        raise _invalid("extension_no", "补时单号格式不正确") from None
+    with transaction.atomic():
+        extension = (
+            OrderExtension.objects.select_for_update()
+            .select_related("order", "order__provider_user")
+            .filter(extension_no=extension_uuid)
+            .first()
+        )
+        if extension is None or extension.order.provider_user_id != user.id:
+            raise _invalid("extension_no", "补时记录不存在")
+        if extension.status != OrderExtension.Status.PENDING_ACCEPT:
+            raise _invalid("extension_status", "当前补时状态不允许确认")
+        if extension.version != expected_version:
+            raise ApiError(
+                ErrorCode.ORDER_VERSION_CONFLICT,
+                ERROR_MESSAGES[ErrorCode.ORDER_VERSION_CONFLICT],
+                status_code=409,
+            )
+        extension.status = OrderExtension.Status.PENDING_PAYMENT
+        extension.accepted_by = user
+        extension.accepted_at = timezone.now()
+        extension.version += 1
+        extension.save(
+            update_fields=["status", "accepted_by", "accepted_at", "version", "updated_at"]
+        )
+        return _extension_payload(extension)
+
+
+def pay_order_extension(
+    *,
+    user: User,
+    extension_no: str,
+    payment_method: str = Payment.Method.BALANCE,
+    idempotency_key: str | None = None,
+) -> dict[str, Any]:
+    """支付续单补时并在支付成功后立即延长订单时间。"""
+
+    try:
+        extension_uuid = uuid.UUID(str(extension_no))
+    except ValueError:
+        raise _invalid("extension_no", "补时单号格式不正确") from None
+    normalized_key = _normalize_idempotency_key(idempotency_key, "order-extension-payment")
+    with transaction.atomic():
+        extension = (
+            OrderExtension.objects.select_for_update()
+            .select_related("order", "order__service")
+            .filter(extension_no=extension_uuid, order__user=user)
+            .first()
+        )
+        if extension is None:
+            raise _invalid("extension_no", "补时记录不存在")
+        if extension.status != OrderExtension.Status.PENDING_PAYMENT:
+            raise _invalid("extension_status", "当前补时状态不允许支付")
+        if extension.version is None:
+            raise _invalid("extension_no", "补时记录版本无效")
+        amount_minor = extension.amount_minor
+        if payment_method == Payment.Method.BALANCE:
+            payment_result = charge_wallet_for_order(
+                user=user,
+                order_no=str(extension.order.order_no),
+                amount_minor=amount_minor,
+                idempotency_key=normalized_key,
+                business_type=Payment.BusinessType.ORDER_EXTENSION,
+                business_no=str(extension.extension_no),
+            )
+        else:
+            payment_result = create_external_payment(
+                user=user,
+                order_no=str(extension.order.order_no),
+                amount_minor=amount_minor,
+                payment_method=payment_method,
+                description="见面聊预约订单续单补时服务",
+                idempotency_key=normalized_key,
+                business_type=Payment.BusinessType.ORDER_EXTENSION,
+                business_no=str(extension.extension_no),
+            )
+        extension.payment = payment_result.payment
+        extension.save(update_fields=["payment", "updated_at"])
+        if payment_result.payment.status == Payment.Status.SUCCESS:
+            confirm_order_extension_payment(payment=payment_result.payment)
+            extension.refresh_from_db()
+        return {
+            **_extension_payload(extension),
+            "payment_action": (
+                "NONE" if payment_result.payment.status == Payment.Status.SUCCESS else "NATIVE_PAY"
+            ),
+            "reused": payment_result.reused,
+        }
+
+
+def confirm_order_extension_payment(*, payment: Payment) -> OrderExtension:
+    """支付成功后幂等将补时生效到订单时间、金额和累计时长。"""
+
+    if payment.business_type != Payment.BusinessType.ORDER_EXTENSION:
+        raise _invalid("business_type", "支付单不是订单补时")
+    with transaction.atomic():
+        extension = (
+            OrderExtension.objects.select_for_update()
+            .select_related("order", "order__service")
+            .filter(payment=payment)
+            .first()
+        )
+        if extension is None:
+            extension = (
+                OrderExtension.objects.select_for_update()
+                .select_related("order", "order__service")
+                .filter(order__order_no=payment.order_no, idempotency_key=payment.idempotency_key)
+                .first()
+            )
+        if extension is None:
+            raise _invalid("extension_no", "补时记录不存在")
+        if extension.status == OrderExtension.Status.PAID:
+            return extension
+        if extension.status != OrderExtension.Status.PENDING_PAYMENT:
+            raise _invalid("extension_status", "当前补时状态不允许生效")
+        order = extension.order
+        if order.status not in {Order.Status.PENDING_SERVICE, Order.Status.IN_SERVICE}:
+            raise _invalid("order_status", "订单状态不允许续单生效")
+        if order.scheduled_end_at != extension.start_at:
+            raise _invalid("extension_no", "订单时间已变化，请重新试算")
+        extension.payment = payment
+        extension.status = OrderExtension.Status.PAID
+        extension.paid_at = payment.paid_at or timezone.now()
+        extension.version += 1
+        extension.save(update_fields=["payment", "status", "paid_at", "version", "updated_at"])
+        order.scheduled_end_at = extension.end_at
+        order.duration_minutes = (
+            order.duration_minutes or 0
+        ) + extension.requested_duration_minutes
+        order.original_price_amount_minor += extension.amount_minor
+        order.payable_amount_minor += extension.amount_minor
+        order.paid_amount_minor += extension.amount_minor
+        order.extension_duration_minutes = (
+            order.extension_duration_minutes or 0
+        ) + extension.requested_duration_minutes
+        order.extension_amount_minor = (order.extension_amount_minor or 0) + extension.amount_minor
+        order.platform_commission_amount_minor = _platform_commission_amount(
+            order.payable_amount_minor
+        )
+        service = order.service
+        if service and order.service_snapshot:
+            order.service_snapshot["duration_minutes"] = order.duration_minutes
+            order.service_snapshot["booking_unit_count"] = round(
+                order.duration_minutes / service.duration_minutes,
+                6,
+            )
+        if order.slot_snapshot:
+            order.slot_snapshot["end_at"] = order.scheduled_end_at.isoformat()
+            order.slot_snapshot["duration_minutes"] = order.duration_minutes
+            order.slot_snapshot["required_unit_count"] = round(
+                order.duration_minutes / (service.duration_minutes if service else 60),
+                6,
+            )
+        order.version += 1
+        order.save(
+            update_fields=[
+                "scheduled_end_at",
+                "duration_minutes",
+                "original_price_amount_minor",
+                "payable_amount_minor",
+                "paid_amount_minor",
+                "extension_duration_minutes",
+                "extension_amount_minor",
+                "platform_commission_amount_minor",
+                "service_snapshot",
+                "slot_snapshot",
+                "version",
+                "updated_at",
+            ]
+        )
+        return extension

@@ -107,11 +107,15 @@ def charge_wallet_for_order(
                     Payment.BusinessType.CONTACT_UNLOCK: (
                         WalletTransaction.TransactionType.CONTACT_UNLOCK
                     ),
+                    Payment.BusinessType.ORDER_EXTENSION: (
+                        WalletTransaction.TransactionType.ORDER_EXTENSION
+                    ),
                 }[business_type],
                 business_type={
                     Payment.BusinessType.ORDER: "ORDER_PAYMENT",
                     Payment.BusinessType.MEMBERSHIP_PURCHASE: "MEMBERSHIP_PURCHASE",
                     Payment.BusinessType.CONTACT_UNLOCK: "CONTACT_UNLOCK",
+                    Payment.BusinessType.ORDER_EXTENSION: "ORDER_EXTENSION",
                 }[business_type],
                 business_no=effective_business_no,
                 idempotency_key=normalized_key,
@@ -345,6 +349,10 @@ def handle_payment_notification(
             )
 
             confirm_contact_unlock_payment(payment=payment)
+        elif payment.business_type == Payment.BusinessType.ORDER_EXTENSION:
+            from backend.orders.services import confirm_order_extension_payment
+
+            confirm_order_extension_payment(payment=payment)
         else:
             from backend.orders.services import confirm_order_payment
 

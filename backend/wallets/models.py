@@ -67,6 +67,7 @@ class WalletTransaction(models.Model):
         ORDER_PAYMENT = "ORDER_PAYMENT", "订单支付"
         MEMBERSHIP_PURCHASE = "MEMBERSHIP_PURCHASE", "会员购买"
         CONTACT_UNLOCK = "CONTACT_UNLOCK", "信息匹配金"
+        ORDER_EXTENSION = "ORDER_EXTENSION", "预约订单补时"
         ORDER_REFUND = "ORDER_REFUND", "订单退款"
         ADJUSTMENT = "ADJUSTMENT", "人工调整"
 

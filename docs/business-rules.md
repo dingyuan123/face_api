@@ -611,3 +611,11 @@
 - `[DESIGN][2026-12-11]` 新版时间区间预约不再要求时长必须是 60 分钟倍数，允许 30、45、60 等任意正分钟数，受系统最大预约时长限制。
 - `[DESIGN]` `ProviderService.price_amount_minor` 解释为服务标准 `duration_minutes` 的价格；预约原价按 `服务价格 × 预约时长 ÷ 服务标准时长` 折算，最小货币单位四舍五入。
 - `[DESIGN]` 报价和订单快照新增 `unit_amount_minor`，`hourly_amount_minor` 仅作为旧客户端兼容别名；`pricing_unit` 使用 `SERVICE_UNIT`。
+
+
+## 35. 当前订单续单补时
+
+- `[DESIGN][2026-12-16]` 续单采用当前订单补时模式：新增 `order_extensions` 记录，不创建第二张预约订单，不修改原订单原始价格快照。
+- `[DESIGN]` 补时从原订单 `scheduled_end_at` 继续延长；`IN_SERVICE` 订单自动进入待支付，`PENDING_SERVICE` 订单需服务者确认后进入待支付。
+- `[DESIGN]` 补时支付独立记录为 `ORDER_EXTENSION`，支付成功后延长 `scheduled_end_at/duration_minutes` 并累计补时金额、总已支付金额和平台佣金。
+- `[DESIGN]` 补时前后必须校验服务者其他订单时间不重叠；原订单完成、取消、退款、过期后不允许补时。
