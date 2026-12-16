@@ -559,3 +559,10 @@
 - `[DESIGN][2026-12-16]` `POST /api/v1/orders/{order_no}/extensions/quote/` 试算补时金额和新结束时间。
 - `[DESIGN]` `POST /api/v1/orders/{order_no}/extensions/` 创建补时申请；`POST /api/v1/orders/{order_no}/extensions/{extension_no}/accept/` 供服务者确认。
 - `[DESIGN]` `POST /api/v1/orders/{order_no}/extensions/{extension_no}/pay/` 支付补时；支持余额、微信 App 和支付宝 App，支付成功后订单立即延长时间。
+
+
+## 36. 生产余额充值
+
+- `[DESIGN][2026-12-16]` `POST /api/v1/wallet/recharges/` 创建微信 App 或支付宝 App 充值，最低 `1000` 分；`GET /api/v1/wallet/recharges/` 查询历史，`GET /api/v1/wallet/recharges/{recharge_no}/` 查询状态。
+- `[DESIGN]` `POST /admin/v1/wallet/recharges/` 由管理员为指定用户人工充值，必须填写 `reason`；现有 `/api/v1/admin/wallet/topups/` 仍仅用于开发测试充值。
+- `[DESIGN]` 充值响应返回 `withdrawable_at`，充值成功后七天内不可提现；支付成功回调后才增加余额。

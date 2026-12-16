@@ -294,3 +294,9 @@
 
 - `[DESIGN]` `order_extensions` 保存补时业务号、原订单、请求分钟数、原结束时间、新结束时间、补时金额、支付单、确认/支付状态和幂等键。
 - `[DESIGN]` `orders` 新增累计 `extension_duration_minutes/extension_amount_minor`，补时支付成功后更新订单总时长、总应付和总已支付金额；原订单历史由补时记录和支付流水追溯。
+
+
+## 2.17 生产余额充值
+
+- `[DESIGN]` `wallet_recharges` 保存用户生产充值和管理员人工充值，包含来源、支付单、金额、状态、幂等键、原因、支付/入账时间和七天 `withdrawable_at`。
+- `[DESIGN]` `wallet_recharges` 与 `payments`、`wallet_transactions` 通过充值业务号和幂等键关联；余额只能在支付确认或管理员人工充值事务内入账。

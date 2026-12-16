@@ -619,3 +619,11 @@
 - `[DESIGN]` 补时从原订单 `scheduled_end_at` 继续延长；`IN_SERVICE` 订单自动进入待支付，`PENDING_SERVICE` 订单需服务者确认后进入待支付。
 - `[DESIGN]` 补时支付独立记录为 `ORDER_EXTENSION`，支付成功后延长 `scheduled_end_at/duration_minutes` 并累计补时金额、总已支付金额和平台佣金。
 - `[DESIGN]` 补时前后必须校验服务者其他订单时间不重叠；原订单完成、取消、退款、过期后不允许补时。
+
+
+## 36. 生产余额充值
+
+- `[PRD][2026-12-16]` 用户生产余额充值支持微信 App 和支付宝 App，单笔最低 1000 分（10 元），金额使用最小货币单位整数。
+- `[DESIGN]` 充值成功后才写入钱包余额和不可变 `WALLET_RECHARGE` 流水；支付回调必须验签、验金额、防重放并幂等入账。
+- `[DESIGN]` 充值成功后七天内不允许提现，通过 `wallet_recharges.withdrawable_at` 保存可提现时间；余额支付订单不受该提现锁限制。
+- `[DESIGN]` 后台支持管理员人工充值，使用 `ADMIN_MANUAL` 来源、强制填写原因、记录操作人并独立写入钱包流水；现有开发测试充值继续只允许测试配置使用。

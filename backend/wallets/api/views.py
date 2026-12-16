@@ -14,12 +14,22 @@ from backend.accounts.models import User
 from backend.common.errors import ERROR_MESSAGES, ErrorCode
 from backend.common.exceptions import ApiError
 from backend.wallets.api.serializers import (
+    AdminWalletRechargeRequestSerializer,
+    WalletRechargeCreateRequestSerializer,
+    WalletRechargeListResponseSerializer,
+    WalletRechargeResponseSerializer,
     WalletResponseSerializer,
     WalletTopUpRequestSerializer,
     WalletTopUpResponseSerializer,
     WalletTransactionResponseSerializer,
 )
 from backend.wallets.models import WalletTransaction
+from backend.wallets.recharge_services import (
+    admin_create_wallet_recharge,
+    create_wallet_recharge,
+    get_wallet_recharge,
+    list_wallet_recharges,
+)
 from backend.wallets.services import (
     admin_top_up_wallet,
     get_or_create_wallet,
@@ -106,3 +116,88 @@ class AdminWalletTopUpView(APIView):
             idempotency_key=request.headers.get("Idempotency-Key"),
         )
         return Response(result, status=201)
+
+
+class WalletRechargeView(APIView):
+    """用户创建和查询生产余额充值。"""
+
+    authentication_classes: ClassVar[list[type[BaseAuthentication]]] = [BearerTokenAuthentication]
+    permission_classes: ClassVar[list[type[BasePermission]]] = [IsAuthenticated]
+
+    @extend_schema(
+        summary="创建余额充值",
+        operation_id="createWalletRecharge",
+        request=WalletRechargeCreateRequestSerializer,
+        responses={201: WalletRechargeResponseSerializer},
+    )
+    def post(self, request: Request) -> Response:
+        serializer = WalletRechargeCreateRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        result = create_wallet_recharge(
+            user=request.user,
+            amount_minor=serializer.validated_data["amount_minor"],
+            payment_method=serializer.validated_data["payment_method"],
+            idempotency_key=request.headers.get("Idempotency-Key"),
+        )
+        return Response(result, status=200 if result.get("reused") else 201)
+
+    @extend_schema(
+        summary="查询余额充值记录",
+        operation_id="listWalletRecharges",
+        responses={200: WalletRechargeListResponseSerializer},
+    )
+    def get(self, request: Request) -> Response:
+        page = int(request.query_params.get("page", 1))
+        page_size = int(request.query_params.get("page_size", 20))
+        return Response(list_wallet_recharges(user=request.user, page=page, page_size=page_size))
+
+
+class WalletRechargeDetailView(APIView):
+    """用户查询单笔余额充值。"""
+
+    authentication_classes: ClassVar[list[type[BaseAuthentication]]] = [BearerTokenAuthentication]
+    permission_classes: ClassVar[list[type[BasePermission]]] = [IsAuthenticated]
+
+    @extend_schema(
+        summary="查询余额充值详情",
+        operation_id="getWalletRecharge",
+        responses={200: WalletRechargeResponseSerializer},
+    )
+    def get(self, request: Request, recharge_no: str) -> Response:
+        return Response(get_wallet_recharge(user=request.user, recharge_no=recharge_no))
+
+
+class AdminWalletRechargeView(APIView):
+    """管理员为指定用户人工充值生产余额。"""
+
+    authentication_classes: ClassVar[list[type[BaseAuthentication]]] = [BearerTokenAuthentication]
+    permission_classes: ClassVar[list[type[BasePermission]]] = [IsAdminUser]
+
+    @extend_schema(
+        summary="管理员人工充值余额",
+        operation_id="createAdminWalletRecharge",
+        request=AdminWalletRechargeRequestSerializer,
+        responses={201: WalletRechargeResponseSerializer},
+    )
+    def post(self, request: Request) -> Response:
+        serializer = AdminWalletRechargeRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        target_user = User.objects.filter(
+            public_id=serializer.validated_data["target_user_public_id"]
+        ).first()
+        if target_user is None:
+            raise ApiError(
+                ErrorCode.WALLET_NOT_FOUND,
+                ERROR_MESSAGES[ErrorCode.WALLET_NOT_FOUND],
+                status_code=404,
+            )
+        return Response(
+            admin_create_wallet_recharge(
+                target_user=target_user,
+                created_by=request.user,
+                amount_minor=serializer.validated_data["amount_minor"],
+                reason=serializer.validated_data.get("reason", ""),
+                idempotency_key=request.headers.get("Idempotency-Key"),
+            ),
+            status=201,
+        )

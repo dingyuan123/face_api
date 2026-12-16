@@ -4098,6 +4098,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/AdminTrendingUpdateResponse'
           description: ''
+  /api/v1/admin/wallet/recharges/:
+    post:
+      operationId: createAdminWalletRecharge
+      description: 管理员为指定用户人工充值生产余额。
+      summary: 管理员人工充值余额
+      tags:
+      - 管理端｜财务与提现
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminWalletRechargeRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AdminWalletRechargeRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AdminWalletRechargeRequestRequest'
+        required: true
+      security:
+      - BearerTokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletRechargeResponse'
+          description: ''
   /api/v1/admin/wallet/topups/:
     post:
       operationId: v1_admin_wallet_topups_create
@@ -8942,6 +8970,72 @@ paths:
               schema:
                 $ref: '#/components/schemas/WalletResponse'
           description: ''
+  /api/v1/wallet/recharges/:
+    get:
+      operationId: listWalletRecharges
+      description: 用户创建和查询生产余额充值。
+      summary: 查询余额充值记录
+      tags:
+      - App端｜支付与钱包
+      security:
+      - BearerTokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletRechargeListResponse'
+          description: ''
+    post:
+      operationId: createWalletRecharge
+      description: 用户创建和查询生产余额充值。
+      summary: 创建余额充值
+      tags:
+      - App端｜支付与钱包
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WalletRechargeCreateRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WalletRechargeCreateRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WalletRechargeCreateRequestRequest'
+        required: true
+      security:
+      - BearerTokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletRechargeResponse'
+          description: ''
+  /api/v1/wallet/recharges/{recharge_no}/:
+    get:
+      operationId: getWalletRecharge
+      description: 用户查询单笔余额充值。
+      summary: 查询余额充值详情
+      parameters:
+      - in: path
+        name: recharge_no
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - App端｜支付与钱包
+      security:
+      - BearerTokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletRechargeResponse'
+          description: ''
   /api/v1/wallet/transactions/:
     get:
       operationId: v1_wallet_transactions_list
@@ -12493,6 +12587,25 @@ components:
       - page
       - page_size
       - total
+    AdminWalletRechargeRequestRequest:
+      type: object
+      description: 管理员人工充值请求。
+      properties:
+        target_user_public_id:
+          type: string
+          format: uuid
+          description: 获得余额的用户 UUID
+        amount_minor:
+          type: integer
+          description: 充值金额，单位为分，最低 1000 分
+        reason:
+          type: string
+          minLength: 1
+          description: 人工充值原因，用于审计
+      required:
+      - amount_minor
+      - reason
+      - target_user_public_id
     AppleLoginRequestRequest:
       type: object
       description: iOS App Sign in with Apple 登录请求。
@@ -23600,6 +23713,125 @@ components:
       - conversation_count
       - items
       - total_unread
+    WalletRechargeCreateRequestRequest:
+      type: object
+      description: 用户生产余额充值请求。
+      properties:
+        amount_minor:
+          type: integer
+          description: 充值金额，单位为分，最低 1000 分
+        payment_method:
+          enum:
+          - WECHAT_APP
+          - ALIPAY_APP
+          type: string
+          x-spec-enum-id: f7c686564ae66983
+          description: |-
+            充值支付方式，仅支持微信 App 或支付宝 App
+
+            * `WECHAT_APP` - WECHAT_APP
+            * `ALIPAY_APP` - ALIPAY_APP
+      required:
+      - amount_minor
+      - payment_method
+    WalletRechargeListResponse:
+      type: object
+      description: 余额充值分页列表响应。
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/WalletRechargeResponse'
+          description: 充值记录
+        total:
+          type: integer
+          description: 充值记录总数
+        page:
+          type: integer
+          description: 当前页码
+        page_size:
+          type: integer
+          description: 每页数量
+      required:
+      - items
+      - page
+      - page_size
+      - total
+    WalletRechargeResponse:
+      type: object
+      description: 生产余额充值响应。
+      properties:
+        recharge_no:
+          type: string
+          format: uuid
+          description: 充值业务 UUID
+        user_public_id:
+          type: string
+          format: uuid
+          description: 获得余额的用户 UUID
+        source_type:
+          type: string
+          description: 充值来源
+        currency:
+          type: string
+          description: 充值币种
+        amount_minor:
+          type: integer
+          description: 充值金额，单位为分
+        channel:
+          type: string
+          description: 支付渠道或人工充值渠道
+        status:
+          type: string
+          description: 充值状态
+        payment:
+          type: object
+          additionalProperties: {}
+          nullable: true
+          description: 用户充值支付单摘要
+        withdrawable_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 余额可提现时间，充值成功后默认七天
+        paid_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 支付成功时间
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 入账完成时间
+        failed_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 失败时间
+        created_at:
+          type: string
+          format: date-time
+          description: 充值创建时间
+        updated_at:
+          type: string
+          format: date-time
+          description: 充值最近更新时间
+      required:
+      - amount_minor
+      - channel
+      - completed_at
+      - created_at
+      - currency
+      - failed_at
+      - paid_at
+      - payment
+      - recharge_no
+      - source_type
+      - status
+      - updated_at
+      - user_public_id
+      - withdrawable_at
     WalletResponse:
       type: object
       description: 用户钱包余额响应。

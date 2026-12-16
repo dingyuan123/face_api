@@ -20,6 +20,7 @@ class Payment(models.Model):
         MEMBERSHIP_PURCHASE = "MEMBERSHIP_PURCHASE", "会员购买"
         CONTACT_UNLOCK = "CONTACT_UNLOCK", "信息匹配金"
         ORDER_EXTENSION = "ORDER_EXTENSION", "预约订单补时"
+        WALLET_RECHARGE = "WALLET_RECHARGE", "余额充值"
 
     class Status(models.TextChoices):
         PENDING = "PENDING", "待支付"

@@ -116,6 +116,7 @@ def charge_wallet_for_order(
                     Payment.BusinessType.MEMBERSHIP_PURCHASE: "MEMBERSHIP_PURCHASE",
                     Payment.BusinessType.CONTACT_UNLOCK: "CONTACT_UNLOCK",
                     Payment.BusinessType.ORDER_EXTENSION: "ORDER_EXTENSION",
+                    Payment.BusinessType.WALLET_RECHARGE: "WALLET_RECHARGE",
                 }[business_type],
                 business_no=effective_business_no,
                 idempotency_key=normalized_key,
@@ -353,6 +354,10 @@ def handle_payment_notification(
             from backend.orders.services import confirm_order_extension_payment
 
             confirm_order_extension_payment(payment=payment)
+        elif payment.business_type == Payment.BusinessType.WALLET_RECHARGE:
+            from backend.wallets.recharge_services import confirm_wallet_recharge_payment
+
+            confirm_wallet_recharge_payment(payment=payment)
         else:
             from backend.orders.services import confirm_order_payment
 

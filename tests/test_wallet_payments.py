@@ -16,6 +16,11 @@ from backend.common.exceptions import ApiError
 from backend.payments.models import Payment, Refund
 from backend.payments.services import charge_wallet_for_order, refund_wallet_for_payment
 from backend.wallets.models import WalletTransaction
+from backend.wallets.recharge_services import (
+    admin_create_wallet_recharge,
+    confirm_wallet_recharge_payment,
+    create_wallet_recharge,
+)
 from backend.wallets.services import admin_top_up_wallet
 
 pytestmark = pytest.mark.django_db
@@ -134,3 +139,59 @@ def test_development_topup_can_be_disabled() -> None:
             reason="disabled",
         )
     assert error.value.machine_code == ErrorCode.WALLET_TOPUP_DISABLED
+
+
+@override_settings(
+    PAYMENT_GATEWAY_MODE="MOCK",
+    WALLET_RECHARGE_MIN_AMOUNT_MINOR=1000,
+    WALLET_RECHARGE_WITHDRAW_LOCK_DAYS=7,
+)
+def test_wallet_recharge_requires_minimum_and_credits_after_payment() -> None:
+    user = create_user("wallet-recharge-user")
+
+    with pytest.raises(ApiError) as too_small:
+        create_wallet_recharge(
+            user=user,
+            amount_minor=500,
+            payment_method=Payment.Method.WECHAT_APP,
+            idempotency_key="wallet-recharge-small",
+        )
+
+    created = create_wallet_recharge(
+        user=user,
+        amount_minor=5000,
+        payment_method=Payment.Method.WECHAT_APP,
+        idempotency_key="wallet-recharge-1",
+    )
+    payment = Payment.objects.get(payment_no=created["payment"]["payment_no"])
+    confirmed = confirm_wallet_recharge_payment(payment=payment)
+
+    from backend.wallets.services import get_or_create_wallet
+
+    account = get_or_create_wallet(user)
+    assert too_small.value.machine_code == ErrorCode.WALLET_TRANSACTION_CONFLICT
+    assert created["status"] == "PENDING_PAYMENT"
+    assert confirmed.status == "SUCCESS"
+    assert account.balance_amount_minor == 5000
+    assert confirmed.withdrawable_at is not None
+
+
+@override_settings(WALLET_RECHARGE_MIN_AMOUNT_MINOR=1000)
+def test_admin_manual_wallet_recharge_supports_production_audit() -> None:
+    user = create_user("admin-recharge-user")
+    admin = create_user("admin-recharge-admin", is_staff=True)
+
+    result = admin_create_wallet_recharge(
+        target_user=user,
+        created_by=admin,
+        amount_minor=10000,
+        reason="运营活动赠送",
+        idempotency_key="admin-recharge-1",
+    )
+    from backend.wallets.services import get_or_create_wallet
+
+    account = get_or_create_wallet(user)
+    assert result["source_type"] == "ADMIN_MANUAL"
+    assert result["status"] == "SUCCESS"
+    assert account.balance_amount_minor == 10000
+    assert result["withdrawable_at"] is not None

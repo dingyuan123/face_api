@@ -49,3 +49,52 @@ class WalletTopUpResponseSerializer(serializers.Serializer):
     amount_minor = serializers.IntegerField(help_text="充值金额，单位为分")
     wallet_balance_amount_minor = serializers.IntegerField(help_text="充值后钱包余额，单位为分")
     transaction_no = serializers.UUIDField(allow_null=True, help_text="钱包流水 UUID")
+
+
+class WalletRechargeCreateRequestSerializer(serializers.Serializer):
+    """用户生产余额充值请求。"""
+
+    amount_minor = serializers.IntegerField(help_text="充值金额，单位为分，最低 1000 分")
+    payment_method = serializers.ChoiceField(
+        choices=["WECHAT_APP", "ALIPAY_APP"],
+        help_text="充值支付方式，仅支持微信 App 或支付宝 App",
+    )
+
+
+class WalletRechargeResponseSerializer(serializers.Serializer):
+    """生产余额充值响应。"""
+
+    recharge_no = serializers.UUIDField(help_text="充值业务 UUID")
+    user_public_id = serializers.UUIDField(help_text="获得余额的用户 UUID")
+    source_type = serializers.CharField(help_text="充值来源")
+    currency = serializers.CharField(help_text="充值币种")
+    amount_minor = serializers.IntegerField(help_text="充值金额，单位为分")
+    channel = serializers.CharField(help_text="支付渠道或人工充值渠道")
+    status = serializers.CharField(help_text="充值状态")
+    payment = serializers.DictField(allow_null=True, help_text="用户充值支付单摘要")
+    withdrawable_at = serializers.DateTimeField(
+        allow_null=True,
+        help_text="余额可提现时间，充值成功后默认七天",
+    )
+    paid_at = serializers.DateTimeField(allow_null=True, help_text="支付成功时间")
+    completed_at = serializers.DateTimeField(allow_null=True, help_text="入账完成时间")
+    failed_at = serializers.DateTimeField(allow_null=True, help_text="失败时间")
+    created_at = serializers.DateTimeField(help_text="充值创建时间")
+    updated_at = serializers.DateTimeField(help_text="充值最近更新时间")
+
+
+class AdminWalletRechargeRequestSerializer(serializers.Serializer):
+    """管理员人工充值请求。"""
+
+    target_user_public_id = serializers.UUIDField(help_text="获得余额的用户 UUID")
+    amount_minor = serializers.IntegerField(help_text="充值金额，单位为分，最低 1000 分")
+    reason = serializers.CharField(help_text="人工充值原因，用于审计")
+
+
+class WalletRechargeListResponseSerializer(serializers.Serializer):
+    """余额充值分页列表响应。"""
+
+    items = WalletRechargeResponseSerializer(many=True, help_text="充值记录")
+    total = serializers.IntegerField(help_text="充值记录总数")
+    page = serializers.IntegerField(help_text="当前页码")
+    page_size = serializers.IntegerField(help_text="每页数量")
