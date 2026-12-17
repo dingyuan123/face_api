@@ -627,3 +627,12 @@
 - `[DESIGN]` 充值成功后才写入钱包余额和不可变 `WALLET_RECHARGE` 流水；支付回调必须验签、验金额、防重放并幂等入账。
 - `[DESIGN]` 充值成功后七天内不允许提现，通过 `wallet_recharges.withdrawable_at` 保存可提现时间；余额支付订单不受该提现锁限制。
 - `[DESIGN]` 后台支持管理员人工充值，使用 `ADMIN_MANUAL` 来源、强制填写原因、记录操作人并独立写入钱包流水；现有开发测试充值继续只允许测试配置使用。
+
+
+## 37. 履约时间窗口和未履约自动退款
+
+- `[PRD][2026-12-17]` 服务者接单后，只能在预约开始时间前后 `ORDER_START_WINDOW_MINUTES`（默认 10 分钟）内开始履约。
+- `[DESIGN]` 新版时间区间订单超过开始时间窗口仍未开始时，系统每分钟扫描并自动全额退款，释放预约时间，记录 `AUTO_REFUNDED` 事件和自动退款原因。
+- `[DESIGN]` 服务者完成订单必须满足服务时长；实际开始时间晚于预约开始时间时，最早完成时间取 `max(scheduled_end_at, started_at + duration_minutes)`。
+- `[DESIGN]` 已开始履约但未完成的订单不自动退款，进入用户申请退款、平台仲裁或正常完成流程，避免已提供部分服务后自动全额退款。
+- `[DESIGN]` 旧版小时级 `schedule_slot` 订单保持兼容；新版 `scheduled_start_at/scheduled_end_at` 订单执行严格开始窗口、完成时长和自动退款规则。

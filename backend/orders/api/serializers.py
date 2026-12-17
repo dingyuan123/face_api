@@ -354,6 +354,16 @@ class OrderResponseSerializer(serializers.Serializer):
     created_at = serializers.DateTimeField(help_text="订单创建时间")
     updated_at = serializers.DateTimeField(help_text="订单最近更新时间")
     paid_at = serializers.DateTimeField(allow_null=True, help_text="支付时间")
+    started_at = serializers.DateTimeField(allow_null=True, help_text="服务者实际开始履约时间")
+    start_window_deadline_at = serializers.DateTimeField(
+        allow_null=True,
+        help_text="允许开始履约的最后时间",
+    )
+    auto_refund_at = serializers.DateTimeField(
+        allow_null=True,
+        help_text="系统自动退款时间",
+    )
+    auto_refund_reason = serializers.CharField(help_text="系统自动退款原因")
     completed_at = serializers.DateTimeField(allow_null=True, help_text="订单完成时间")
     review_expires_at = serializers.DateTimeField(allow_null=True, help_text="评价截止时间")
 

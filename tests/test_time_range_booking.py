@@ -12,6 +12,7 @@ from backend.common.exceptions import ApiError
 from backend.locations.services import build_location_selection_token
 from backend.orders.models import Order, OrderExtension
 from backend.orders.services import (
+    auto_refund_unstarted_orders,
     create_order,
     create_order_extension,
     expire_pending_accept_orders,
@@ -151,6 +152,11 @@ def test_order_extension_extends_current_order_and_charges_delta() -> None:
         expected_version=paid["order"]["version"],
         action="accept",
     )
+    Order.objects.filter(pk=created.order.pk).update(
+        scheduled_start_at=timezone.now() - timedelta(minutes=1),
+        scheduled_end_at=timezone.now() + timedelta(minutes=29),
+        start_window_deadline_at=timezone.now() + timedelta(minutes=9),
+    )
     started = transition_order(
         user=service.provider_user,
         order_no=str(created.order.order_no),
@@ -179,15 +185,140 @@ def test_order_extension_extends_current_order_and_charges_delta() -> None:
     created.order.refresh_from_db()
     saved_extension = OrderExtension.objects.get(extension_no=extension["extension_no"])
     assert quote["amount_minor"] == service.price_amount_minor
-    assert quote["new_end_at"] == start_at + timedelta(minutes=60)
+    assert quote["new_end_at"] == quote["original_end_at"] + timedelta(minutes=30)
     assert extension["status"] == "PENDING_PAYMENT"
     assert paid_extension["status"] == "PAID"
     assert saved_extension.paid_at is not None
     assert created.order.duration_minutes == 60
-    assert created.order.scheduled_end_at == start_at + timedelta(minutes=60)
+    assert created.order.scheduled_end_at == quote["original_end_at"] + timedelta(minutes=30)
     assert created.order.extension_duration_minutes == 30
     assert created.order.extension_amount_minor == service.price_amount_minor
     assert created.order.paid_amount_minor == service.price_amount_minor * 2
+
+
+def test_order_start_window_and_completion_duration_are_enforced() -> None:
+    """开始履约受预约时间窗口限制，完成必须满足服务时长。"""
+
+    _provider, service, _ = create_provider_fixture("order-time-window-provider")
+    customer = create_customer(
+        "order-time-window-customer",
+        create_user("order-time-window-admin", is_staff=True),
+    )
+    start_at = (timezone.now() + timedelta(days=1)).replace(
+        minute=0,
+        second=0,
+        microsecond=0,
+    )
+    created = create_order(
+        user=customer,
+        service_id=str(service.public_id),
+        start_at=start_at,
+        duration_minutes=60,
+        note="时间窗口测试",
+        expected_service_version=service.version,
+        idempotency_key="order-time-window-1",
+    )
+    paid = pay_order(
+        user=customer,
+        order_no=str(created.order.order_no),
+        expected_version=created.order.version,
+    )
+    accepted = transition_order(
+        user=service.provider_user,
+        order_no=str(created.order.order_no),
+        expected_version=paid["order"]["version"],
+        action="accept",
+    )
+
+    with pytest.raises(ApiError) as early:
+        transition_order(
+            user=service.provider_user,
+            order_no=str(created.order.order_no),
+            expected_version=accepted.version,
+            action="start",
+        )
+
+    Order.objects.filter(pk=created.order.pk).update(
+        scheduled_start_at=timezone.now() - timedelta(minutes=1),
+        scheduled_end_at=timezone.now() + timedelta(minutes=59),
+        start_window_deadline_at=timezone.now() + timedelta(minutes=9),
+    )
+    started = transition_order(
+        user=service.provider_user,
+        order_no=str(created.order.order_no),
+        expected_version=accepted.version,
+        action="start",
+    )
+    with pytest.raises(ApiError) as early_complete:
+        transition_order(
+            user=service.provider_user,
+            order_no=str(created.order.order_no),
+            expected_version=started.version,
+            action="complete",
+        )
+
+    Order.objects.filter(pk=created.order.pk).update(
+        started_at=timezone.now() - timedelta(minutes=61),
+        scheduled_end_at=timezone.now() - timedelta(minutes=1),
+    )
+    completed = transition_order(
+        user=service.provider_user,
+        order_no=str(created.order.order_no),
+        expected_version=started.version,
+        action="complete",
+    )
+
+    assert early.value.details["start_at"] == "尚未到开始履约时间"
+    assert early_complete.value.details["completed_at"] == "服务时长尚未满足，不能完成订单"
+    assert completed.status == Order.Status.PENDING_CONFIRM
+
+
+def test_unstarted_order_is_auto_refunded_after_start_window() -> None:
+    """已接单但未开始履约的订单超过窗口后自动全额退款。"""
+
+    _provider, service, _ = create_provider_fixture("order-auto-refund-provider")
+    customer = create_customer(
+        "order-auto-refund-customer",
+        create_user("order-auto-refund-admin", is_staff=True),
+    )
+    start_at = (timezone.now() + timedelta(days=1)).replace(
+        minute=0,
+        second=0,
+        microsecond=0,
+    )
+    created = create_order(
+        user=customer,
+        service_id=str(service.public_id),
+        start_at=start_at,
+        duration_minutes=60,
+        note="自动退款测试",
+        expected_service_version=service.version,
+        idempotency_key="order-auto-refund-1",
+    )
+    paid = pay_order(
+        user=customer,
+        order_no=str(created.order.order_no),
+        expected_version=created.order.version,
+    )
+    transition_order(
+        user=service.provider_user,
+        order_no=str(created.order.order_no),
+        expected_version=paid["order"]["version"],
+        action="accept",
+    )
+    Order.objects.filter(pk=created.order.pk).update(
+        scheduled_start_at=timezone.now() - timedelta(minutes=20),
+        start_window_deadline_at=timezone.now() - timedelta(minutes=10),
+    )
+
+    result = auto_refund_unstarted_orders()
+    created.order.refresh_from_db()
+
+    assert result == {"auto_refunded_count": 1}
+    assert created.order.status == Order.Status.REFUNDED
+    assert created.order.auto_refund_at is not None
+    assert created.order.auto_refund_reason == "服务者未在预约时间窗口内开始履约"
+    assert created.order.refunded_amount_minor == created.order.paid_amount_minor
 
 
 def test_time_range_booking_rejects_overlapping_orders() -> None:

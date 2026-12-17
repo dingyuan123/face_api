@@ -17802,6 +17802,24 @@ components:
           format: date-time
           nullable: true
           description: 支付时间
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 服务者实际开始履约时间
+        start_window_deadline_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 允许开始履约的最后时间
+        auto_refund_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 系统自动退款时间
+        auto_refund_reason:
+          type: string
+          description: 系统自动退款原因
         completed_at:
           type: string
           format: date-time
@@ -17813,6 +17831,8 @@ components:
           nullable: true
           description: 评价截止时间
       required:
+      - auto_refund_at
+      - auto_refund_reason
       - completed_at
       - contact
       - coupon
@@ -17829,6 +17849,8 @@ components:
       - review_expires_at
       - schedule_slot
       - service
+      - start_window_deadline_at
+      - started_at
       - status
       - status_text
       - updated_at

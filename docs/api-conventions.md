@@ -566,3 +566,10 @@
 - `[DESIGN][2026-12-16]` `POST /api/v1/wallet/recharges/` 创建微信 App 或支付宝 App 充值，最低 `1000` 分；`GET /api/v1/wallet/recharges/` 查询历史，`GET /api/v1/wallet/recharges/{recharge_no}/` 查询状态。
 - `[DESIGN]` `POST /admin/v1/wallet/recharges/` 由管理员为指定用户人工充值，必须填写 `reason`；现有 `/api/v1/admin/wallet/topups/` 仍仅用于开发测试充值。
 - `[DESIGN]` 充值响应返回 `withdrawable_at`，充值成功后七天内不可提现；支付成功回调后才增加余额。
+
+
+## 37. 履约时间窗口和自动退款
+
+- `[DESIGN][2026-12-17]` `POST /api/v1/orders/{order_no}/actions/start/` 只允许在预约开始时间前后 `ORDER_START_WINDOW_MINUTES` 分钟内执行。
+- `[DESIGN]` `POST /api/v1/orders/{order_no}/actions/complete/` 必须满足服务时长；订单响应新增 `started_at/start_window_deadline_at/auto_refund_at/auto_refund_reason`。
+- `[DESIGN]` 未开始履约且超过开始窗口的已支付订单由 Celery 自动退款，状态变为 `REFUNDED`，订单状态日志记录 `AUTO_REFUNDED`。

@@ -940,6 +940,10 @@ def order_payload(
         "created_at": order.created_at,
         "updated_at": order.updated_at,
         "paid_at": order.paid_at,
+        "started_at": order.started_at,
+        "start_window_deadline_at": order.start_window_deadline_at,
+        "auto_refund_at": order.auto_refund_at,
+        "auto_refund_reason": order.auto_refund_reason,
         "completed_at": order.completed_at,
         "review_expires_at": order.review_expires_at,
     }
@@ -1650,6 +1654,14 @@ def _confirm_order_paid(*, order: Order, payment: Payment, actor_user_id: int) -
         if accept_timeout_minutes > 0
         else None
     )
+    order_start_at = order.scheduled_start_at or (
+        order.schedule_slot.start_at if order.schedule_slot_id else None
+    )
+    order.start_window_deadline_at = (
+        order_start_at + timedelta(minutes=int(settings.ORDER_START_WINDOW_MINUTES))
+        if order.scheduled_start_at is not None and order_start_at
+        else None
+    )
     order.version += 1
     order.save(
         update_fields=[
@@ -1688,7 +1700,13 @@ def _confirm_order_paid(*, order: Order, payment: Payment, actor_user_id: int) -
     return order
 
 
-def _refund_and_release(*, order: Order, actor_user_id: int, reason: str) -> None:
+def _refund_and_release(
+    *,
+    order: Order,
+    actor_user_id: int | None,
+    reason: str,
+    auto_refund: bool = False,
+) -> None:
     payment = Payment.objects.filter(
         order_no=str(order.order_no),
         status=Payment.Status.SUCCESS,
@@ -1703,8 +1721,20 @@ def _refund_and_release(*, order: Order, actor_user_id: int, reason: str) -> Non
     _release_schedule_slots(order)
     previous_status = order.status
     order.status = Order.Status.REFUNDED if payment else Order.Status.CANCELED
+    if auto_refund:
+        order.auto_refund_at = timezone.now()
+        order.auto_refund_reason = reason[:200]
     order.version += 1
-    order.save(update_fields=["status", "refunded_amount_minor", "version", "updated_at"])
+    order.save(
+        update_fields=[
+            "status",
+            "refunded_amount_minor",
+            "auto_refund_at",
+            "auto_refund_reason",
+            "version",
+            "updated_at",
+        ]
+    )
     from backend.coupons.services import record_coupon_order_refund
 
     record_coupon_order_refund(
@@ -1721,9 +1751,13 @@ def _refund_and_release(*, order: Order, actor_user_id: int, reason: str) -> Non
         )
     _record_event(
         order=order,
-        event_type=OrderStatusLog.EventType.REFUNDED
-        if payment
-        else OrderStatusLog.EventType.CANCELED,
+        event_type=(
+            OrderStatusLog.EventType.AUTO_REFUNDED
+            if auto_refund and payment
+            else OrderStatusLog.EventType.REFUNDED
+            if payment
+            else OrderStatusLog.EventType.CANCELED
+        ),
         from_status=previous_status,
         actor_user_id=actor_user_id,
         reason=reason,
@@ -1857,8 +1891,31 @@ def transition_order(
                 ERROR_MESSAGES[ErrorCode.ORDER_VERSION_CONFLICT],
                 status_code=409,
             )
+        now = timezone.now()
+        if action == "start" and order.scheduled_start_at is not None:
+            start_at = order.scheduled_start_at
+            window_start = start_at - timedelta(minutes=int(settings.ORDER_START_WINDOW_MINUTES))
+            deadline = start_at + timedelta(minutes=int(settings.ORDER_START_WINDOW_MINUTES))
+            if now < window_start:
+                raise _invalid("start_at", "尚未到开始履约时间")
+            if now > deadline:
+                raise _invalid("start_at", "已超过开始履约时间窗口")
+        if action == "complete" and order.scheduled_end_at is not None:
+            duration_minutes = order.duration_minutes or (
+                order.service.duration_minutes if order.service_id else 0
+            )
+            required_end_at = order.scheduled_end_at
+            if order.started_at is not None and duration_minutes:
+                required_end_at = max(
+                    required_end_at,
+                    order.started_at + timedelta(minutes=duration_minutes),
+                )
+            if now < required_end_at:
+                raise _invalid("completed_at", "服务时长尚未满足，不能完成订单")
         previous_status = order.status
         order.status = new_status
+        if action == "start":
+            order.started_at = now
         if action == "confirm":
             order.completed_at = timezone.now()
             order.review_expires_at = order.completed_at + timedelta(
@@ -1971,6 +2028,35 @@ def expire_pending_accept_orders(*, limit: int = 100) -> dict[str, int]:
             )
             expired_count += 1
     return {"expired_count": expired_count}
+
+
+def auto_refund_unstarted_orders(*, limit: int = 100) -> dict[str, int]:
+    """自动退款已接单但超过开始履约窗口仍未开始的订单。"""
+
+    now = timezone.now()
+    candidates = (
+        Order.objects.select_for_update(of=("self",))
+        .filter(
+            status=Order.Status.PENDING_SERVICE,
+            started_at__isnull=True,
+            start_window_deadline_at__lte=now,
+            paid_amount_minor__gt=0,
+        )
+        .order_by("start_window_deadline_at", "id")[:limit]
+    )
+    auto_refunded_count = 0
+    with transaction.atomic():
+        for order in candidates:
+            if order.status != Order.Status.PENDING_SERVICE or order.started_at is not None:
+                continue
+            _refund_and_release(
+                order=order,
+                actor_user_id=None,
+                reason="服务者未在预约时间窗口内开始履约",
+                auto_refund=True,
+            )
+            auto_refunded_count += 1
+    return {"auto_refunded_count": auto_refunded_count}
 
 
 def list_orders(

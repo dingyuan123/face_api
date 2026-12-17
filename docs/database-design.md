@@ -300,3 +300,9 @@
 
 - `[DESIGN]` `wallet_recharges` 保存用户生产充值和管理员人工充值，包含来源、支付单、金额、状态、幂等键、原因、支付/入账时间和七天 `withdrawable_at`。
 - `[DESIGN]` `wallet_recharges` 与 `payments`、`wallet_transactions` 通过充值业务号和幂等键关联；余额只能在支付确认或管理员人工充值事务内入账。
+
+
+## 2.18 履约时间窗口和自动退款
+
+- `[DESIGN]` `orders` 新增 `started_at/start_window_deadline_at/auto_refund_at/auto_refund_reason`，记录实际开始、允许开始截止、系统自动退款时间和原因。
+- `[DESIGN]` `order_status_logs` 新增 `AUTO_REFUNDED` 事件；自动退款任务只处理已支付、已接单、未开始且超过开始窗口的订单，并使用幂等退款流水。

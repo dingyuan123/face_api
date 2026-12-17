@@ -135,6 +135,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "backend.orders.tasks.expire_pending_accept_orders_task",
         "schedule": timedelta(minutes=1),
     },
+    "auto-refund-unstarted-orders": {
+        "task": "backend.orders.tasks.auto_refund_unstarted_orders_task",
+        "schedule": timedelta(minutes=1),
+    },
 }
 CHANNEL_LAYERS = {
     "default": {
@@ -355,6 +359,7 @@ CONTACT_UNLOCK_SUCCESS_TEXT = (
     or "解锁成功，已获得直接沟通权限。"
 )
 ORDER_ACCEPT_TIMEOUT_MINUTES = get_int("ORDER_ACCEPT_TIMEOUT_MINUTES", 30)
+ORDER_START_WINDOW_MINUTES = get_int("ORDER_START_WINDOW_MINUTES", 10)
 REVIEW_AUTO_POSITIVE_ENABLED = get_bool("REVIEW_AUTO_POSITIVE_ENABLED", False)
 PAYOUT_VERIFICATION_MODE = get_text("PAYOUT_VERIFICATION_MODE", "MOCK") or "MOCK"
 PAYOUT_MODE = get_text("PAYOUT_MODE", "MOCK_MANUAL_REVIEW") or "MOCK_MANUAL_REVIEW"

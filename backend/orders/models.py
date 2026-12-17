@@ -187,6 +187,27 @@ class Order(models.Model):
         blank=True,
         db_comment="服务者接单截止时间；超过后订单自动过期",
     )
+    started_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_comment="服务者实际开始履约时间；未开始时为空",
+    )
+    start_window_deadline_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_comment="允许开始履约的最后时间；超过后未开始自动退款",
+    )
+    auto_refund_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_comment="系统自动退款时间；非自动退款为空",
+    )
+    auto_refund_reason = models.CharField(
+        max_length=200,
+        blank=True,
+        default="",
+        db_comment="系统自动退款原因",
+    )
     extension_duration_minutes = models.PositiveIntegerField(
         default=0,
         db_comment="已支付的续单补时累计分钟数",
@@ -504,6 +525,7 @@ class OrderStatusLog(models.Model):
         CONFIRMED = "CONFIRMED", "用户确认完成"
         CANCELED = "CANCELED", "取消"
         REFUNDED = "REFUNDED", "退款"
+        AUTO_REFUNDED = "AUTO_REFUNDED", "系统自动退款"
         EXPIRED = "EXPIRED", "过期"
 
     id = models.BigAutoField(primary_key=True, db_comment="订单事件自增主键")
