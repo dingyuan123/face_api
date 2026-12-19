@@ -308,7 +308,7 @@ def test_unstarted_order_is_auto_refunded_after_start_window() -> None:
     )
     Order.objects.filter(pk=created.order.pk).update(
         scheduled_start_at=timezone.now() - timedelta(minutes=20),
-        start_window_deadline_at=timezone.now() - timedelta(minutes=10),
+        start_window_deadline_at=None,
     )
 
     result = auto_refund_unstarted_orders()

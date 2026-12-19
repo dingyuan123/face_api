@@ -1669,6 +1669,7 @@ def _confirm_order_paid(*, order: Order, payment: Payment, actor_user_id: int) -
             "paid_amount_minor",
             "paid_at",
             "accept_deadline_at",
+            "start_window_deadline_at",
             "version",
             "updated_at",
         ]
@@ -2006,11 +2007,18 @@ def expire_pending_accept_orders(*, limit: int = 100) -> dict[str, int]:
     candidates = (
         Order.objects.select_for_update(of=("self",))
         .filter(
-            status=Order.Status.PENDING_ACCEPT,
-            accept_deadline_at__isnull=False,
-            accept_deadline_at__lte=now,
+            Q(
+                status=Order.Status.PENDING_ACCEPT,
+                accept_deadline_at__isnull=False,
+                accept_deadline_at__lte=now,
+            )
+            | Q(
+                status=Order.Status.PENDING_ACCEPT,
+                accept_deadline_at__isnull=True,
+                paid_at__lte=now - timedelta(minutes=int(settings.ORDER_ACCEPT_TIMEOUT_MINUTES)),
+            )
         )
-        .order_by("accept_deadline_at", "id")[:limit]
+        .order_by("accept_deadline_at", "paid_at", "id")[:limit]
     )
     with transaction.atomic():
         for order in candidates:
@@ -2037,12 +2045,22 @@ def auto_refund_unstarted_orders(*, limit: int = 100) -> dict[str, int]:
     candidates = (
         Order.objects.select_for_update(of=("self",))
         .filter(
-            status=Order.Status.PENDING_SERVICE,
-            started_at__isnull=True,
-            start_window_deadline_at__lte=now,
-            paid_amount_minor__gt=0,
+            Q(
+                status=Order.Status.PENDING_SERVICE,
+                started_at__isnull=True,
+                start_window_deadline_at__lte=now,
+                paid_amount_minor__gt=0,
+            )
+            | Q(
+                status=Order.Status.PENDING_SERVICE,
+                started_at__isnull=True,
+                start_window_deadline_at__isnull=True,
+                scheduled_start_at__lte=now
+                - timedelta(minutes=int(settings.ORDER_START_WINDOW_MINUTES)),
+                paid_amount_minor__gt=0,
+            )
         )
-        .order_by("start_window_deadline_at", "id")[:limit]
+        .order_by("start_window_deadline_at", "scheduled_start_at", "id")[:limit]
     )
     auto_refunded_count = 0
     with transaction.atomic():
