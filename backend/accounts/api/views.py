@@ -368,4 +368,5 @@ def _token_payload(result) -> dict[str, object]:
         "is_new_user": result.is_new_user,
         "requires_identity_selection": result.requires_identity_selection,
         "requires_phone_binding": result.requires_phone_binding,
+        "verification_source": result.verification_source,
     }

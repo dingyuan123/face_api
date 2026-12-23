@@ -19,6 +19,10 @@ DOCUMENTS = {
         "filename": "privacy-policy.md",
         "title": "见面聊用户隐私政策",
     },
+    "order_terms": {
+        "filename": "order-terms.md",
+        "title": "见面聊下单须知与取消退款规则",
+    },
 }
 
 

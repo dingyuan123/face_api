@@ -108,7 +108,11 @@ def _conversation_state(order: Order, *, now: datetime) -> tuple[bool, str, str]
 
     if order.status == Order.Status.PENDING_PAYMENT:
         return False, Conversation.Status.CLOSED, "ORDER_NOT_PAID"
-    if order.status in {Order.Status.CANCELED, Order.Status.REFUNDED}:
+    if order.status in {
+        Order.Status.CANCELED,
+        Order.Status.REFUNDED,
+        Order.Status.EXPIRED,
+    }:
         return True, Conversation.Status.CLOSED, order.status
     if order.status == Order.Status.COMPLETED:
         if order.completed_at is None:
@@ -703,6 +707,81 @@ def get_or_create_provider_conversation(
             restore_user_ids={user.id},
         )
     return conversation_detail(conversation=conversation, user=user, request=request)
+
+
+def ensure_order_status_system_message(
+    *,
+    order: Order,
+    content: str,
+    event_key: str,
+) -> dict[str, Any] | None:
+    """为订单状态变化向双方会话幂等写入系统提示，并同步会话状态。"""
+
+    conversation = (
+        Conversation.objects.filter(
+            Q(order=order) | Q(order_links__order=order),
+        )
+        .distinct()
+        .first()
+    )
+    if conversation is None:
+        return None
+    _apply_conversation_state(conversation, order)
+    client_message_id = f"system:order-status:{order.order_no}:{event_key}"
+    request_fingerprint = _message_fingerprint(
+        message_type=Message.MessageType.SYSTEM,
+        content=content,
+        media_id=None,
+    )
+    with transaction.atomic():
+        locked_conversation = Conversation.objects.select_for_update().get(pk=conversation.pk)
+        sequence = locked_conversation.next_sequence + 1
+        message, created = Message.objects.get_or_create(
+            conversation=locked_conversation,
+            sender=None,
+            client_message_id=client_message_id,
+            defaults={
+                "sender_role": Message.SenderRole.SYSTEM,
+                "message_type": Message.MessageType.SYSTEM,
+                "content": content,
+                "request_fingerprint": request_fingerprint,
+                "sequence": sequence,
+            },
+        )
+        if not created and message.request_fingerprint != request_fingerprint:
+            raise _error(
+                ErrorCode.MESSAGING_IDEMPOTENCY_CONFLICT,
+                ERROR_MESSAGES[ErrorCode.MESSAGING_IDEMPOTENCY_CONFLICT],
+                status_code=409,
+            )
+        if created:
+            locked_conversation.next_sequence = sequence
+            locked_conversation.version += 1
+            locked_conversation.updated_at = timezone.now()
+            locked_conversation.save(update_fields=["next_sequence", "version", "updated_at"])
+        event_id = uuid.uuid5(
+            uuid.NAMESPACE_URL,
+            f"jianmianliao:messaging:message:{message.message_no}:websocket.broadcast",
+        )
+        delivery, _ = MessageDelivery.objects.get_or_create(
+            event_id=event_id,
+            consumer_name="websocket.broadcast",
+            defaults={
+                "message": message,
+                "conversation": locked_conversation,
+                "event_type": "MESSAGE_CREATED",
+                "occurred_at": message.created_at,
+                "trace_id": current_trace_id(),
+            },
+        )
+    result = {
+        "message": _message_payload(message),
+        "reused": not created,
+        "delivery_event_id": str(delivery.event_id),
+    }
+    if created or delivery.status == MessageDelivery.Status.PENDING:
+        schedule_message_delivery(result)
+    return result
 
 
 def ensure_order_paid_conversation(*, order_no: str) -> dict[str, Any]:

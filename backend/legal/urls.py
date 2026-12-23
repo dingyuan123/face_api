@@ -8,6 +8,12 @@ urlpatterns = [
     path("terms/", legal_document_view, {"document_key": "terms"}, name="legal-terms"),
     path("privacy/", legal_document_view, {"document_key": "privacy"}, name="legal-privacy"),
     path(
+        "order-terms/",
+        legal_document_view,
+        {"document_key": "order_terms"},
+        name="legal-order-terms",
+    ),
+    path(
         "legal/terms/",
         legal_document_view,
         {"document_key": "terms"},
@@ -18,5 +24,11 @@ urlpatterns = [
         legal_document_view,
         {"document_key": "privacy"},
         name="legal-privacy-canonical",
+    ),
+    path(
+        "legal/order-terms/",
+        legal_document_view,
+        {"document_key": "order_terms"},
+        name="legal-order-terms-canonical",
     ),
 ]

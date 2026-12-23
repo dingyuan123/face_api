@@ -20,6 +20,10 @@
 - `[DESIGN]` 发送频率、验证码有效期、最大尝试次数由配置管理；当前默认值仅是开发配置，不视为产品最终规则。
 - `[DESIGN]` 当前登录成功会自动创建用户和 `PHONE` 认证凭据，并返回是否新用户及是否需要首次身份选择。
 - `[DESIGN]` 访问/刷新令牌为服务端生成的不透明令牌；数据库只保存哈希，刷新时轮换并撤销旧会话令牌。
+- `[DESIGN]` 为联调增加可配置的万能登录/注册验证码，默认值为 8282；仅作用于 `POST /api/v1/auth/login/` 的登录或自动注册，不作用于换绑手机号、注销、密码重置或密码修改。
+- `[DESIGN]` 万能码通过 `UNIVERSAL_LOGIN_CODE` 配置，`UNIVERSAL_LOGIN_CODE_ENABLED` 默认开发/测试开启、生产关闭；生产开启必须经过安全审批并限制使用范围。
+- `[DESIGN]` 万能码不返回或记录明文；每次成功使用写入 `verification_codes.code_source=UNIVERSAL` 和 `auth_login_requests.verification_source=UNIVERSAL`，登录响应返回 `verification_source` 供前端和审计识别。
+- `[CONFIRM]` 若生产需要长期启用万能码，还需确认风控、有效期、使用次数、操作人员和审计留存规则。
 - `[CONFIRM]` 登录与注册是否需要独立接口、本期是否支持设置密码、验证码字段名、令牌有效期、设备并发策略和短信风控阈值。
 
 ### 1.2 首次身份选择实施
@@ -636,3 +640,11 @@
 - `[DESIGN]` 服务者完成订单必须满足服务时长；实际开始时间晚于预约开始时间时，最早完成时间取 `max(scheduled_end_at, started_at + duration_minutes)`。
 - `[DESIGN]` 已开始履约但未完成的订单不自动退款，进入用户申请退款、平台仲裁或正常完成流程，避免已提供部分服务后自动全额退款。
 - `[DESIGN]` 旧版小时级 `schedule_slot` 订单保持兼容；新版 `scheduled_start_at/scheduled_end_at` 订单执行严格开始窗口、完成时长和自动退款规则。
+
+
+## 38. 超时退款后的订单和聊天展示
+
+- `[DESIGN][2026-12-21]` 自动退款、过期或取消订单仍保留在订单历史中，前端不应物理删除订单记录；活跃订单列表继续隐藏 `REFUNDED/EXPIRED/CANCELED`。
+- `[DESIGN]` 订单聊天会话保留历史记录，但退款/过期后自动进入 `CLOSED`，订单卡片显示“已退款/已过期”，并停止发送消息。
+- `[DESIGN]` 自动退款和订单过期会向双方会话写入幂等系统提示；前端通过 WebSocket `message.created` 或聊天历史展示提示。
+- `[CONFIRM]` 如果还需要短信、App Push 或微信通知，需要接入外部通知渠道；当前系统消息只覆盖站内聊天和实时 WebSocket 提示。

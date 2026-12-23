@@ -110,6 +110,11 @@
 - `[DESIGN]` 高风险动作要求二次确认、原因和 `expected_version`/乐观锁。
 - `[CONFIRM]` 第三方登录绑定/解绑、注销、设备并发数、令牌有效期和客服脱敏级别。
 
+### 6.1 手机号验证码登录
+
+- `[DESIGN]` `POST /api/v1/auth/login/` 的 `code` 支持 6 位短信验证码；启用万能登录/注册验证码时也接受配置的万能码（默认 `8282`），该接口只用于登录/自动注册。
+- `[DESIGN]` 登录响应新增 `verification_source`，取值包括 `SMS/MOCK/UNIVERSAL/PASSWORD/OAUTH`；`UNIVERSAL` 仅表示本次登录使用万能码，响应不返回验证码明文。
+
 ## 7. 幂等和并发
 
 - `[DESIGN]` `POST` 写接口支持 `Idempotency-Key`；服务端将用户、路由、请求体哈希、结果状态写入幂等记录，重复请求返回同一业务结果。
@@ -573,3 +578,10 @@
 - `[DESIGN][2026-12-17]` `POST /api/v1/orders/{order_no}/actions/start/` 只允许在预约开始时间前后 `ORDER_START_WINDOW_MINUTES` 分钟内执行。
 - `[DESIGN]` `POST /api/v1/orders/{order_no}/actions/complete/` 必须满足服务时长；订单响应新增 `started_at/start_window_deadline_at/auto_refund_at/auto_refund_reason`。
 - `[DESIGN]` 未开始履约且超过开始窗口的已支付订单由 Celery 自动退款，状态变为 `REFUNDED`，订单状态日志记录 `AUTO_REFUNDED`。
+
+
+## 38. 超时退款后的聊天和订单状态
+
+- `[DESIGN][2026-12-21]` 退款/过期订单仍可通过历史订单接口查询；`GET /api/v1/orders/?view=ACTIVE` 不返回 `REFUNDED/EXPIRED/CANCELED`。
+- `[DESIGN]` 聊天会话返回 `status/close_reason`，退款或过期后为 `CLOSED`；系统消息通知双方“已退款/已过期”。
+- `[DESIGN]` 前端订单卡片应根据 `status/status_text` 显示“已退款/已过期”，不要只依赖订单是否出现在活跃列表中。

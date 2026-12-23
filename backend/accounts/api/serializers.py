@@ -73,7 +73,11 @@ class LoginRequestSerializer(serializers.Serializer):
     """手机号验证码登录请求。"""
 
     phone = serializers.CharField(max_length=20, help_text="登录手机号")
-    code = serializers.CharField(max_length=6, min_length=6, help_text="六位数字验证码")
+    code = serializers.CharField(
+        max_length=32,
+        min_length=4,
+        help_text="六位数字短信验证码；启用万能登录/注册验证码时也可提交配置的万能码",
+    )
     referral_context = ReferralContextSerializer(
         required=False,
         help_text="分享入口归因信息；仅新用户注册时生效",
@@ -177,6 +181,11 @@ class TokenPairResponseSerializer(serializers.Serializer):
     is_new_user = serializers.BooleanField(help_text="本次登录是否自动创建新用户")
     requires_identity_selection = serializers.BooleanField(help_text="是否仍需选择首次身份")
     requires_phone_binding = serializers.BooleanField(help_text="是否仍需手动绑定手机号")
+    verification_source = serializers.CharField(
+        allow_null=True,
+        required=False,
+        help_text="登录验证来源标记，例如 SMS、MOCK、UNIVERSAL、PASSWORD 或 OAUTH",
+    )
 
 
 class SessionResponseSerializer(serializers.Serializer):

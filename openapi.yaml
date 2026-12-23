@@ -14447,9 +14447,9 @@ components:
           maxLength: 20
         code:
           type: string
-          minLength: 6
-          description: 六位数字验证码
-          maxLength: 6
+          minLength: 4
+          description: 六位数字短信验证码；启用万能登录/注册验证码时也可提交配置的万能码
+          maxLength: 32
         referral_context:
           allOf:
           - $ref: '#/components/schemas/ReferralContextRequest'
@@ -19537,6 +19537,10 @@ components:
         requires_phone_binding:
           type: boolean
           description: 是否仍需手动绑定手机号
+        verification_source:
+          type: string
+          nullable: true
+          description: 登录验证来源标记，例如 SMS、MOCK、UNIVERSAL、PASSWORD 或 OAUTH
         already_bound:
           type: boolean
           description: 本次请求是否为重复绑定
@@ -23615,6 +23619,10 @@ components:
         requires_phone_binding:
           type: boolean
           description: 是否仍需手动绑定手机号
+        verification_source:
+          type: string
+          nullable: true
+          description: 登录验证来源标记，例如 SMS、MOCK、UNIVERSAL、PASSWORD 或 OAUTH
       required:
       - access_token
       - expires_in

@@ -6,7 +6,7 @@ from django import forms
 from django.contrib import admin
 from django.contrib.auth.forms import AuthenticationForm
 
-from backend.accounts.models import AuthToken, User, UserAuth, VerificationCode
+from backend.accounts.models import AuthToken, LoginRequest, User, UserAuth, VerificationCode
 from backend.accounts.services import hash_phone, normalize_phone
 from backend.catalog.models import (
     ProviderService,
@@ -92,11 +92,25 @@ class AuthTokenAdmin(ReadOnlyModelAdmin):
     search_fields: ClassVar[tuple[str, ...]] = ("user__phone_masked", "public_id")
 
 
+@admin.register(LoginRequest)
+class LoginRequestAdmin(ReadOnlyModelAdmin):
+    list_display: ClassVar[tuple[str, ...]] = (
+        "phone_masked",
+        "verification_source",
+        "is_new_user",
+        "completed_at",
+        "created_at",
+    )
+    list_filter: ClassVar[tuple[str, ...]] = ("verification_source", "is_new_user")
+    search_fields: ClassVar[tuple[str, ...]] = ("phone_masked", "phone_hash", "idempotency_key")
+
+
 @admin.register(VerificationCode)
 class VerificationCodeAdmin(ReadOnlyModelAdmin):
     list_display: ClassVar[tuple[str, ...]] = (
         "phone_masked",
         "purpose",
+        "code_source",
         "expires_at",
         "consumed_at",
     )

@@ -263,6 +263,11 @@ class VerificationCode(models.Model):
         PHONE_CHANGE_OLD = "PHONE_CHANGE_OLD", "更换手机号验证原手机号"
         PHONE_CHANGE_NEW = "PHONE_CHANGE_NEW", "更换手机号验证新手机号"
 
+    class Source(models.TextChoices):
+        SMS = "SMS", "短信验证码"
+        MOCK = "MOCK", "开发 Mock 验证码"
+        UNIVERSAL = "UNIVERSAL", "万能登录/注册验证码"
+
     id = models.BigAutoField(primary_key=True, db_comment="验证码记录自增主键")
     request_id = models.UUIDField(
         default=uuid.uuid4,
@@ -278,6 +283,12 @@ class VerificationCode(models.Model):
         choices=Purpose.choices,
         default=Purpose.LOGIN,
         db_comment="验证码用途：登录注册、密码重置或账号注销确认",
+    )
+    code_source = models.CharField(
+        max_length=16,
+        choices=Source.choices,
+        default=Source.SMS,
+        db_comment="验证码来源标记：短信、开发 Mock 或万能登录/注册验证码；不保存明文验证码",
     )
     expires_at = models.DateTimeField(db_comment="验证码过期时间，UTC 时间")
     attempts = models.PositiveSmallIntegerField(default=0, db_comment="已尝试验证次数")
@@ -307,6 +318,14 @@ class VerificationCode(models.Model):
 class LoginRequest(models.Model):
     """登录请求幂等记录表。"""
 
+    class VerificationSource(models.TextChoices):
+        SMS = "SMS", "短信验证码"
+        MOCK = "MOCK", "开发 Mock 验证码"
+        UNIVERSAL = "UNIVERSAL", "万能登录/注册验证码"
+        PASSWORD = "PASSWORD", "密码登录"
+        OAUTH = "OAUTH", "第三方登录"
+        UNKNOWN = "UNKNOWN", "未知来源"
+
     id = models.BigAutoField(primary_key=True, db_comment="登录请求自增主键")
     idempotency_key = models.CharField(
         max_length=128,
@@ -330,6 +349,12 @@ class LoginRequest(models.Model):
         db_comment="脱敏手机号，仅用于展示；第三方登录时为空",
     )
     session_id = models.UUIDField(default=uuid.uuid4, db_comment="本次登录设备会话标识")
+    verification_source = models.CharField(
+        max_length=16,
+        choices=VerificationSource.choices,
+        default=VerificationSource.UNKNOWN,
+        db_comment="本次登录验证来源标记：短信、Mock、万能码、密码或第三方登录",
+    )
     user = models.ForeignKey(
         User,
         on_delete=models.CASCADE,

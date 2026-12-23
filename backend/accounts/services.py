@@ -63,6 +63,7 @@ class LoginResult:
     is_new_user: bool
     requires_identity_selection: bool
     requires_phone_binding: bool = False
+    verification_source: str | None = None
 
 
 @dataclass(frozen=True)
@@ -255,12 +256,16 @@ def send_sms_code(
         request_id = uuid.uuid4()
         debug_code = _debug_code(request_id)
         code_text = debug_code if sms_provider == "MOCK" else f"{secrets.randbelow(1_000_000):06d}"
+        code_source = (
+            VerificationCode.Source.MOCK if sms_provider == "MOCK" else VerificationCode.Source.SMS
+        )
         code = VerificationCode.objects.create(
             request_id=request_id,
             phone_hash=phone_hash,
             phone_masked=mask_phone(phone),
             code_hash=make_password(code_text),
             purpose=purpose,
+            code_source=code_source,
             expires_at=now + timedelta(seconds=settings.SMS_CODE_TTL_SECONDS),
             max_attempts=settings.SMS_CODE_MAX_ATTEMPTS,
             idempotency_key=key,
@@ -319,7 +324,11 @@ def login_with_code(
     """校验一次性验证码并登录或自动注册用户。"""
     phone = normalize_phone(phone_value)
     code_text = str(code_value).strip()
-    if not re.fullmatch(r"\d{6}", code_text):
+    universal_code = str(settings.UNIVERSAL_LOGIN_CODE).strip()
+    is_universal_code = bool(
+        settings.UNIVERSAL_LOGIN_CODE_ENABLED and universal_code and code_text == universal_code
+    )
+    if not is_universal_code and not re.fullmatch(r"\d{6}", code_text):
         raise ApiError(
             ErrorCode.AUTH_CODE_INVALID,
             ERROR_MESSAGES[ErrorCode.AUTH_CODE_INVALID],
@@ -358,15 +367,29 @@ def login_with_code(
             if login_request.completed_at:
                 return _login_result_from_request(login_request)
 
-            verification = (
-                VerificationCode.objects.select_for_update()
-                .filter(
+            if is_universal_code:
+                # 万能码不依赖短信发送记录, 但每次成功登录仍写入不可变审计记录。
+                verification = VerificationCode.objects.create(
+                    request_id=uuid.uuid4(),
                     phone_hash=phone_hash,
+                    phone_masked=mask_phone(phone),
+                    code_hash=make_password(code_text),
                     purpose=VerificationCode.Purpose.LOGIN,
+                    code_source=VerificationCode.Source.UNIVERSAL,
+                    expires_at=timezone.now() + timedelta(seconds=settings.SMS_CODE_TTL_SECONDS),
+                    max_attempts=1,
+                    request_fingerprint=fingerprint,
                 )
-                .order_by("-created_at")
-                .first()
-            )
+            else:
+                verification = (
+                    VerificationCode.objects.select_for_update()
+                    .filter(
+                        phone_hash=phone_hash,
+                        purpose=VerificationCode.Purpose.LOGIN,
+                    )
+                    .order_by("-created_at")
+                    .first()
+                )
             if verification is None:
                 raise ApiError(
                     ErrorCode.AUTH_CODE_INVALID,
@@ -451,8 +474,11 @@ def login_with_code(
             )
             login_request.user = user
             login_request.is_new_user = is_new_user
+            login_request.verification_source = verification.code_source
             login_request.completed_at = timezone.now()
-            login_request.save(update_fields=["user", "is_new_user", "completed_at"])
+            login_request.save(
+                update_fields=["user", "is_new_user", "verification_source", "completed_at"]
+            )
             return _create_login_result(user, login_request, is_new_user)
     except ApiError:
         if verification_to_count is not None:
@@ -552,13 +578,17 @@ def login_with_password(
                 request_fingerprint=fingerprint,
                 phone_hash=phone_hash,
                 phone_masked=mask_phone(phone),
+                verification_source=LoginRequest.VerificationSource.PASSWORD,
             )
         user.last_login_at = timezone.now()
         user.save(update_fields=["last_login_at", "updated_at"])
         login_request.user = user
         login_request.is_new_user = False
+        login_request.verification_source = LoginRequest.VerificationSource.PASSWORD
         login_request.completed_at = timezone.now()
-        login_request.save(update_fields=["user", "is_new_user", "completed_at"])
+        login_request.save(
+            update_fields=["user", "is_new_user", "verification_source", "completed_at"]
+        )
         return _create_login_result(user, login_request, False)
 
 
@@ -600,6 +630,7 @@ def login_with_oauth(
                 "request_fingerprint": fingerprint,
                 "phone_hash": None,
                 "phone_masked": "",
+                "verification_source": LoginRequest.VerificationSource.OAUTH,
             },
         )
         if login_request.request_fingerprint != fingerprint:
@@ -650,8 +681,11 @@ def login_with_oauth(
         user.save(update_fields=["last_login_at", "updated_at"])
         login_request.user = user
         login_request.is_new_user = is_new_user
+        login_request.verification_source = LoginRequest.VerificationSource.OAUTH
         login_request.completed_at = timezone.now()
-        login_request.save(update_fields=["user", "is_new_user", "completed_at"])
+        login_request.save(
+            update_fields=["user", "is_new_user", "verification_source", "completed_at"]
+        )
         return _create_login_result(user, login_request, is_new_user)
 
 
@@ -826,8 +860,11 @@ def bind_phone_to_account(
 
             login_request.user = target_user
             login_request.is_new_user = False
+            login_request.verification_source = verification.code_source
             login_request.completed_at = timezone.now()
-            login_request.save(update_fields=["user", "is_new_user", "completed_at"])
+            login_request.save(
+                update_fields=["user", "is_new_user", "verification_source", "completed_at"]
+            )
             return PhoneBindingResult(
                 login=_create_login_result(target_user, login_request, False),
                 already_bound=False,
@@ -907,6 +944,7 @@ def _create_login_result(user: User, login_request: LoginRequest, is_new_user: b
         is_new_user=is_new_user,
         requires_identity_selection=not user.initial_role_selected,
         requires_phone_binding=user.phone_hash is None,
+        verification_source=login_request.verification_source,
     )
 
 
@@ -927,6 +965,7 @@ def _login_result_from_request(login_request: LoginRequest) -> LoginResult:
         is_new_user=bool(login_request.is_new_user),
         requires_identity_selection=not login_request.user.initial_role_selected,
         requires_phone_binding=login_request.user.phone_hash is None,
+        verification_source=login_request.verification_source,
     )
 
 
@@ -970,6 +1009,9 @@ def _token_result(access: AuthToken, refresh: AuthToken) -> LoginResult:
         is_new_user=False,
         requires_identity_selection=not access.user.initial_role_selected,
         requires_phone_binding=access.user.phone_hash is None,
+        verification_source=(
+            access.login_request.verification_source if access.login_request is not None else None
+        ),
     )
 
 
@@ -1017,11 +1059,13 @@ def refresh_access_token(*, refresh_token_value: str) -> LoginResult:
             user=token.user,
             token_type=AuthToken.TokenType.ACCESS,
             session_id=token.session_id,
+            login_request=token.login_request,
         )
         refresh_raw, refresh = _create_token(
             user=token.user,
             token_type=AuthToken.TokenType.REFRESH,
             session_id=token.session_id,
+            login_request=token.login_request,
         )
         return LoginResult(
             access_token=access_raw,
@@ -1031,6 +1075,9 @@ def refresh_access_token(*, refresh_token_value: str) -> LoginResult:
             user_public_id=str(token.user.public_id),
             is_new_user=False,
             requires_identity_selection=not token.user.initial_role_selected,
+            verification_source=(
+                token.login_request.verification_source if token.login_request is not None else None
+            ),
         )
 
 

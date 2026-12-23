@@ -55,7 +55,6 @@ def home_feed_queryset(
             "category_links",
             "user__provider_applications",
             "user__identity_verifications",
-            "user__provider_services__gallery_links",
             "user__moments__media_links",
         )
         .annotate(
@@ -121,11 +120,6 @@ def _related_media_ids(profile: ProviderProfile) -> list[str]:
         for application in profile.user.provider_applications.all()
         for media_id in application.life_photo_media_ids
     )
-    for service in profile.user.provider_services.all():
-        if service.status != ProviderService.Status.ONLINE or service.deleted_at:
-            continue
-        media_ids.append(service.cover_media_id)
-        media_ids.extend(link.media_id for link in service.gallery_links.all())
     if profile.avatar_media_id:
         media_ids.append(profile.avatar_media_id)
     return list(dict.fromkeys(media_ids))
@@ -137,7 +131,7 @@ def home_card_payload(
     viewer_coordinates: tuple[float, float] | None = None,
     is_favorited: bool = False,
 ) -> dict[str, Any]:
-    """生成首页服务者卡片，照片只返回最近 3 到 5 张相关媒体。"""
+    """生成首页服务者卡片，仅展示服务者自己上传的最近媒体。"""
 
     user = profile.user
     user_profile = getattr(user, "profile", None)

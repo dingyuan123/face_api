@@ -161,7 +161,7 @@ def create_provider_card_data(user: User) -> tuple[ProviderProfile, ProviderServ
 def test_home_feed_returns_provider_gender_and_recent_related_photos() -> None:
     client = APIClient()
     user = create_user("home-feed-user")
-    create_provider_card_data(user)
+    _profile, service = create_provider_card_data(user)
 
     response = client.get(
         f"{reverse('v1:home-feed')}?city_code=LZ&category_code=SPORT",
@@ -176,8 +176,14 @@ def test_home_feed_returns_provider_gender_and_recent_related_photos() -> None:
     assert card["provider"]["height_cm"] == 178
     assert card["provider"]["occupation"] == "摄影师"
     assert card["provider_public_id"] == str(user.public_id)
+    recent_media_ids = {item["media_id"] for item in card["recent_photo_media"]}
     assert 3 <= card["recent_photo_count"] <= 5
     assert len(card["recent_photo_media"]) == card["recent_photo_count"]
+    assert service.cover_media_id not in recent_media_ids
+    assert all(
+        media_id not in recent_media_ids
+        for media_id in [link.media_id for link in service.gallery_links.all()]
+    )
     assert card["services"][0]["price"]["amount_minor"] == 6800
     assert card["online_status"] == "UNKNOWN"
     assert card["distance_km"] is None

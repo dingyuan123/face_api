@@ -56,9 +56,9 @@
 - `withdrawals`、`withdrawal_status_logs`：提现申请、手续费、收款快照、人工审核、模拟打款和完整状态审计。
 - `discovery` 当前不新建首页落表；首页读取 `provider_profiles`、`user_profiles`、`provider_services`、申请/服务媒体和认证状态，后续动态推荐需要新增 `moments/moment_media` 与曝光数据。
 - `provider_profiles`：展示资料、统计、在线状态、接单开关。
-- `verification_codes`：手机号哈希、验证码哈希、用途、过期、尝试、消费和发送幂等信息。
+- `verification_codes`：手机号哈希、验证码哈希、用途、验证码来源标记、过期、尝试、消费和发送幂等信息。
 - `verification_send_guards`：按手机号哈希保存下一次允许发送时间，用数据库行锁控制并发重发。
-- `auth_login_requests`：登录请求指纹、幂等键、会话 ID 和成功结果，用于重复登录返回同一令牌结果。
+- `auth_login_requests`：登录请求指纹、幂等键、验证来源标记、会话 ID 和成功结果，用于重复登录返回同一令牌结果并识别万能码登录。
 - `auth_tokens`：访问/刷新令牌哈希、会话、过期、撤销和最后使用时间；不保存令牌明文。
 
 ### 2.2 内容服务

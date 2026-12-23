@@ -10,6 +10,7 @@ from rest_framework.test import APIClient
 from backend.catalog.models import ProviderService
 from backend.common.exceptions import ApiError
 from backend.locations.services import build_location_selection_token
+from backend.messaging.models import Conversation, Message
 from backend.orders.models import Order, OrderExtension
 from backend.orders.services import (
     auto_refund_unstarted_orders,
@@ -319,6 +320,14 @@ def test_unstarted_order_is_auto_refunded_after_start_window() -> None:
     assert created.order.auto_refund_at is not None
     assert created.order.auto_refund_reason == "服务者未在预约时间窗口内开始履约"
     assert created.order.refunded_amount_minor == created.order.paid_amount_minor
+    assert Message.objects.filter(
+        conversation__order=created.order,
+        message_type=Message.MessageType.SYSTEM,
+        content="订单已因服务者未按时开始履约而自动退款，退款已原路处理。",
+    ).exists()
+    conversation = Conversation.objects.filter(order=created.order).first()
+    assert conversation is not None
+    assert conversation.status == Conversation.Status.CLOSED
 
 
 def test_time_range_booking_rejects_overlapping_orders() -> None:

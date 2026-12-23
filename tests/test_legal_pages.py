@@ -15,6 +15,8 @@ from backend.legal.services import markdown_to_safe_html
         ("/privacy/", "见面聊用户隐私政策"),
         ("/legal/terms/", "见面聊用户服务协议"),
         ("/legal/privacy/", "见面聊用户隐私政策"),
+        ("/order-terms/", "见面聊下单须知与取消退款规则"),
+        ("/legal/order-terms/", "见面聊下单须知与取消退款规则"),
     ],
 )
 def test_legal_pages_are_public_and_cacheable(client: Client, path: str, title: str) -> None:

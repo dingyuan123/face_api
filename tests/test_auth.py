@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from backend.accounts.models import AuthToken, User, VerificationCode
+from backend.accounts.models import AuthToken, LoginRequest, User, VerificationCode
 from backend.accounts.services import _token_raw, hash_phone, hash_token
 from backend.common.crypto import decrypt_text
 
@@ -397,3 +397,67 @@ def test_unique_auth_identifier_is_database_backed() -> None:
             auth_type=UserAuth.Type.PHONE,
             auth_identifier="unique-phone-hash",
         )
+
+
+@override_settings(
+    UNIVERSAL_LOGIN_CODE="8282",
+    UNIVERSAL_LOGIN_CODE_ENABLED=True,
+)
+def test_universal_login_code_registers_user_and_marks_source() -> None:
+    client = APIClient()
+
+    response = _login(client, "8282")
+    data = response.json()["data"]
+
+    assert response.status_code == 200
+    assert data["is_new_user"] is True
+    assert data["verification_source"] == "UNIVERSAL"
+    assert "8282" not in response.content.decode()
+    assert User.objects.count() == 1
+
+    verification = VerificationCode.objects.get()
+    login_request = LoginRequest.objects.get()
+    assert verification.code_source == VerificationCode.Source.UNIVERSAL
+    assert verification.code_hash != "8282"
+    assert verification.consumed_at is not None
+    assert login_request.verification_source == LoginRequest.VerificationSource.UNIVERSAL
+
+
+@override_settings(
+    UNIVERSAL_LOGIN_CODE="8282",
+    UNIVERSAL_LOGIN_CODE_ENABLED=False,
+)
+def test_universal_login_code_is_rejected_when_disabled() -> None:
+    response = _login(APIClient(), "8282")
+
+    assert response.status_code == 400
+    assert response.json()["code"] == "AUTH_CODE_INVALID"
+    assert not User.objects.exists()
+    assert not VerificationCode.objects.exists()
+    assert not LoginRequest.objects.exists()
+
+
+@override_settings(
+    UNIVERSAL_LOGIN_CODE="8282",
+    UNIVERSAL_LOGIN_CODE_ENABLED=True,
+)
+def test_universal_login_code_is_idempotent_per_login_request() -> None:
+    client = APIClient()
+
+    first = _login(client, "8282", key="universal-login")
+    replay = _login(client, "8282", key="universal-login")
+
+    assert first.status_code == 200
+    assert replay.status_code == 200
+    assert replay.json()["data"]["access_token"] == first.json()["data"]["access_token"]
+    assert replay.json()["data"]["verification_source"] == "UNIVERSAL"
+    assert VerificationCode.objects.count() == 1
+    assert LoginRequest.objects.count() == 1
+
+    refreshed = client.post(
+        reverse("v1:auth-refresh"),
+        {"refresh_token": first.json()["data"]["refresh_token"]},
+        format="json",
+    )
+    assert refreshed.status_code == 200
+    assert refreshed.json()["data"]["verification_source"] == "UNIVERSAL"

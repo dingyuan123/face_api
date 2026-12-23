@@ -83,4 +83,5 @@
 - `0056-production-password-login.md`：正式账号密码登录、统一错误和失败次数锁定。
 - `0058-completed-sales-and-home-favorite-state.md`：完成订单累计销量和首页服务者收藏状态。
 - `0059-video-moment-mvp.md`：视频动态 MP4 上传、独立封面和先审后发 MVP。
+- `0060-universal-login-code.md`：万能登录/注册验证码、来源审计和生产启用边界。
 

@@ -1763,6 +1763,19 @@ def _refund_and_release(
         actor_user_id=actor_user_id,
         reason=reason,
     )
+    from backend.messaging.services import ensure_order_status_system_message
+
+    ensure_order_status_system_message(
+        order=order,
+        content=(
+            "订单已因服务者未按时开始履约而自动退款，退款已原路处理。"
+            if auto_refund and payment
+            else "订单已退款，退款已按原支付方式处理。"
+            if payment
+            else "订单已取消。"
+        ),
+        event_key="auto_refund" if auto_refund else "refund_or_cancel",
+    )
 
 
 def cancel_order(
@@ -2033,6 +2046,13 @@ def expire_pending_accept_orders(*, limit: int = 100) -> dict[str, int]:
                 from_status=previous_status,
                 actor_user_id=None,
                 reason="服务者接单超时",
+            )
+            from backend.messaging.services import ensure_order_status_system_message
+
+            ensure_order_status_system_message(
+                order=order,
+                content="订单已过期，服务者未在接单时限内确认，预约已自动结束。",
+                event_key="expired",
             )
             expired_count += 1
     return {"expired_count": expired_count}
