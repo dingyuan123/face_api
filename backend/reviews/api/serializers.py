@@ -84,7 +84,7 @@ class ReviewResponseSerializer(serializers.Serializer):
     """用户评价响应。"""
 
     id = serializers.UUIDField(help_text="评价 UUID")
-    order_no = serializers.UUIDField(help_text="关联订单 UUID")
+    order_no = serializers.CharField(help_text="关联订单编号，兼容旧订单 UUID")
     rating = serializers.IntegerField(help_text="评分")
     content = serializers.CharField(help_text="评价内容")
     is_anonymous = serializers.BooleanField(help_text="是否匿名")
@@ -142,7 +142,7 @@ class MyReviewItemSerializer(serializers.Serializer):
         choices=["PENDING", "REVIEWED"],
         help_text="评价状态",
     )
-    order_no = serializers.UUIDField(help_text="订单 UUID")
+    order_no = serializers.CharField(help_text="订单编号，兼容旧订单 UUID")
     service = ReviewServiceSummarySerializer(allow_null=True, help_text="订单服务摘要")
     provider = ReviewProviderSummarySerializer(
         allow_null=True,

@@ -192,7 +192,7 @@ def test_admin_user_detail_and_related_lists_are_safe_and_complete() -> None:
         request_fingerprint="admin-user-detail-withdrawal-fingerprint",
     )
     Review.objects.create(
-        order_no=uuid.uuid4(),
+        order_no=str(uuid.uuid4()),
         user=customer,
         provider_user=provider,
         rating=5,

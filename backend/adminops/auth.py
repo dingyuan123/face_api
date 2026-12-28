@@ -55,6 +55,8 @@ PERMISSIONS = {
     "admin.analytics.read": "查看平台数据看板",
     "admin.settings.read": "查看系统设置",
     "admin.settings.write": "维护系统设置",
+    "admin.app_release.read": "查看安卓安装包发布",
+    "admin.app_release.write": "维护安卓安装包发布",
     "admin.coupon.read": "查看优惠券",
     "admin.coupon.write": "维护优惠券",
     "admin.membership.read": "查看会员",

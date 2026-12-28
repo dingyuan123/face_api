@@ -126,7 +126,7 @@ class OrderCouponResponseSerializer(serializers.Serializer):
     redemption_no = serializers.UUIDField(help_text="优惠券核销记录 UUID")
     coupon_no = serializers.UUIDField(help_text="用户优惠券 UUID")
     coupon_name = serializers.CharField(help_text="优惠券展示名称")
-    order_no = serializers.CharField(help_text="关联订单业务 UUID")
+    order_no = serializers.CharField(help_text="关联订单业务编号")
     status = serializers.CharField(help_text="优惠券核销状态")
     status_text = serializers.CharField(help_text="优惠券核销状态中文含义")
     currency = serializers.CharField(help_text="金额币种")
@@ -329,7 +329,7 @@ class OrderProgressSerializer(serializers.Serializer):
 class OrderResponseSerializer(serializers.Serializer):
     """预约订单响应。"""
 
-    order_no = serializers.UUIDField(help_text="订单业务 UUID")
+    order_no = serializers.CharField(help_text="订单编号，格式为 JML+YYYYMMDD+六位流水+两位校验位")
     status = serializers.CharField(help_text="订单状态")
     status_text = serializers.CharField(help_text="订单状态中文文案")
     user_public_id = serializers.UUIDField(help_text="下单用户 UUID")
@@ -454,7 +454,7 @@ class OrderRefundRequestSerializer(serializers.Serializer):
     """退款申请和审核结果响应。"""
 
     request_no = serializers.UUIDField(help_text="退款申请业务 UUID")
-    order_no = serializers.UUIDField(help_text="关联订单业务 UUID")
+    order_no = serializers.CharField(help_text="关联订单编号，兼容旧订单 UUID")
     status = serializers.ChoiceField(
         choices=["PENDING", "REJECTED", "PROCESSING", "REFUNDED", "FAILED", "CANCELED"],
         help_text="退款申请状态",
@@ -521,7 +521,7 @@ class OrderExtensionQuoteRequestSerializer(serializers.Serializer):
 class OrderExtensionQuoteResponseSerializer(serializers.Serializer):
     """续单补时试算响应。"""
 
-    order_no = serializers.UUIDField(help_text="原订单 UUID")
+    order_no = serializers.CharField(help_text="原订单编号，兼容旧订单 UUID")
     status = serializers.CharField(help_text="当前订单状态")
     original_end_at = serializers.DateTimeField(help_text="原订单结束时间")
     new_end_at = serializers.DateTimeField(help_text="补时后的新结束时间")
@@ -563,7 +563,7 @@ class OrderExtensionResponseSerializer(serializers.Serializer):
     """续单补时状态和支付摘要。"""
 
     extension_no = serializers.UUIDField(help_text="补时业务 UUID")
-    order_no = serializers.UUIDField(help_text="原订单 UUID")
+    order_no = serializers.CharField(help_text="原订单编号，兼容旧订单 UUID")
     status = serializers.CharField(help_text="补时状态")
     requested_duration_minutes = serializers.IntegerField(help_text="本次延长分钟数")
     start_at = serializers.DateTimeField(help_text="补时开始时间")

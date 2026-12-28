@@ -61,6 +61,13 @@ from backend.adminops.api.serializers import (
     PublicCompanyProfileResponseSerializer,
 )
 from backend.adminops.models import CompanyProfile
+from backend.appreleases.api.serializers import (
+    AppReleaseListResponseSerializer,
+    AppReleaseResponseSerializer,
+    AppReleaseUpdateRequestSerializer,
+    AppReleaseUploadRequestSerializer,
+)
+from backend.appreleases.models import AppRelease
 from backend.catalog.api.serializers import (
     AdminServiceListResponseSerializer,
     AdminServiceProviderSerializer,
@@ -295,6 +302,7 @@ from backend.orders.api.serializers import (
 )
 from backend.orders.models import (
     Order,
+    OrderNumberSequence,
     OrderRefundRequest,
     OrderScheduleSlot,
     OrderStatusLog,
@@ -442,6 +450,8 @@ BUSINESS_MODULES = [
     "backend/identity/services.py",
     "backend/media/services.py",
     "backend/media/storage.py",
+    "backend/appreleases/services.py",
+    "backend/appreleases/storage.py",
     "backend/providers/services.py",
     "backend/providers/profile_services.py",
     "backend/providers/public_services.py",
@@ -489,6 +499,7 @@ MODEL_CLASSES = [
     AuthToken,
     IdentityVerification,
     MediaAsset,
+    AppRelease,
     ProviderApplication,
     ProviderApplicationEvent,
     InterestTag,
@@ -538,6 +549,7 @@ MODEL_CLASSES = [
     CommentEvent,
     ScheduleSlot,
     Order,
+    OrderNumberSequence,
     OrderRefundRequest,
     OrderScheduleSlot,
     OrderStatusLog,
@@ -607,6 +619,10 @@ SERIALIZER_CLASSES = [
     MediaUploadRequestSerializer,
     MediaAssetSummarySerializer,
     MediaAssetResponseSerializer,
+    AppReleaseUploadRequestSerializer,
+    AppReleaseUpdateRequestSerializer,
+    AppReleaseResponseSerializer,
+    AppReleaseListResponseSerializer,
     ProviderApplicationInputSerializer,
     ProviderApplicationUpdateRequestSerializer,
     ProviderApplicationResponseSerializer,

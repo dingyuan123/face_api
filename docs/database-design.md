@@ -50,6 +50,7 @@
 - `moment_comments`、`moment_comment_events`：动态评论和评论状态事件。
 - `schedule_slots`：服务者预约时段、可选服务绑定、当前状态、最近预约结果、锁定订单和版本。
 - `orders`、`order_schedule_slots`、`order_status_logs`：预约订单价格/资料/时间区间快照、旧版连续小时单元关联和状态日志。
+- `order_number_sequences`：订单编号每日流水号计数表，按业务日期保证新订单编号连续且并发不重复。
 - `reviews`、`review_tags`、`review_tag_links`、`review_replies`、`provider_rating_stats`：用户评价、标签、服务者回复和评分聚合。
 - `payout_methods`、`payout_method_events`：普通用户和服务者共用的银行卡、支付宝、微信收款方式；账号密文、脱敏展示、验证状态、默认状态和停用审计。
 - `earning_accounts`、`earning_entries`、`earning_transactions`：服务者收入和普通用户推广收益账户、收益业务记录和不可变资金流水。
@@ -98,6 +99,7 @@
 - `content_reports`、`appeals`、`blacklists`、`risk_events`：举报、申诉、黑名单和风险证据。
 - `safety_alerts`、`trip_shares`、`emergency_contacts`：报警、行程和紧急联系人。
 - `admin_users`、`admin_roles`、`admin_permissions`、`admin_operation_logs`：RBAC 和敏感操作审计。
+- `app_releases`：APK 发布版本、文件存储键、SHA-256、大小、启用状态、上传管理员和幂等信息。
 - `app_configs` 或按域配置表：城市、类目、规则版本、协议版本、阈值。
 - `outbox_events`、`inbox_messages`、`idempotency_records`、`task_runs`：可靠事件、消费幂等、请求幂等和任务执行记录。
 
@@ -124,6 +126,8 @@
 ### 3.3 订单与资金
 
 - `order_no/payment_no/refund_no/transaction_no/reward_no/withdrawal_no` 唯一。
+- `app_releases.release_no`、`app_releases.version_code`、`app_releases.storage_key` 和 `app_releases.idempotency_key` 唯一；安装包不保存在数据库。
+- `order_no` 新订单为 `JML+YYYYMMDD+6位当日流水+2位校验位`，旧订单保留 UUID 字符串；`order_number_sequences` 按业务日期保存每日流水号。
 - `paid_amount >= 0`、`refunded_amount >= 0`、`refunded_amount <= paid_amount`。
 - 金额守恒：当前 `platform_service_fee=0`，用户应付等于服务金额；`provider_income + platform_commission = paid_amount - refunded_amount`。
 - `referral_rewards.order_id` 唯一；奖励金额 `>= 0` 且不超过确认后的政策上限。

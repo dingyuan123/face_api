@@ -24,7 +24,7 @@ class ChatUserSummarySerializer(serializers.Serializer):
 class ChatOrderSummarySerializer(serializers.Serializer):
     """聊天会话关联订单的安全摘要。"""
 
-    order_no = serializers.UUIDField(help_text="关联订单 UUID")
+    order_no = serializers.CharField(help_text="关联订单编号，兼容旧订单 UUID")
     status = serializers.CharField(help_text="订单当前状态")
     status_text = serializers.CharField(help_text="订单当前状态中文含义")
     service_title = serializers.CharField(help_text="订单服务名称")

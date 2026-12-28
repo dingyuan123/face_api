@@ -41,7 +41,7 @@ urlpatterns = [
         name="contact-unlock-status",
     ),
     path(
-        "orders/<uuid:order_no>/conversation/",
+        "orders/<str:order_no>/conversation/",
         OrderConversationView.as_view(),
         name="order-conversation",
     ),

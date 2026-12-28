@@ -1,10 +1,62 @@
 from __future__ import annotations
 
+import re
 import uuid
 from typing import ClassVar
+from zoneinfo import ZoneInfo
 
 from django.conf import settings
-from django.db import models
+from django.core.exceptions import ImproperlyConfigured
+from django.db import models, transaction
+from django.utils import timezone
+
+
+class OrderNumberSequence(models.Model):
+    """订单编号每日流水号计数表，数据库序列保证并发下单不重复。"""
+
+    id = models.BigAutoField(primary_key=True, db_comment="订单编号流水自增主键")
+    date_key = models.CharField(
+        max_length=8,
+        unique=True,
+        db_comment="订单编号日期键，按业务时区 YYYYMMDD 保存",
+    )
+    last_value = models.PositiveIntegerField(
+        default=0,
+        db_comment="当日已分配的订单流水号，范围 1 到 999999",
+    )
+    updated_at = models.DateTimeField(auto_now=True, db_comment="流水号最近分配时间")
+
+    class Meta:
+        db_table = "order_number_sequences"
+        db_table_comment = "订单编号每日流水号计数表"
+
+
+def _order_no_check_digits(body: str) -> str:
+    """使用 ISO 7064 MOD 97-10 计算两位订单编号校验位。"""
+
+    remainder = 0
+    for char in body:
+        remainder = (remainder * 36 + int(char, 36)) % 97
+    return f"{(97 - remainder) % 97:02d}"
+
+
+def generate_order_no() -> str:
+    """生成不含连字符的可读订单编号：前缀 + 日期 + 六位流水 + 两位校验位。"""
+
+    prefix = str(getattr(settings, "ORDER_NO_PREFIX", "JML")).strip().upper()
+    if not re.fullmatch(r"[A-Z0-9]{1,8}", prefix):
+        raise ImproperlyConfigured("ORDER_NO_PREFIX 只能包含 1 到 8 位大写字母或数字。")
+    date_key = timezone.now().astimezone(ZoneInfo(settings.API_DISPLAY_TIMEZONE)).strftime("%Y%m%d")
+    with transaction.atomic():
+        sequence, _ = OrderNumberSequence.objects.get_or_create(date_key=date_key)
+        sequence = OrderNumberSequence.objects.select_for_update().get(pk=sequence.pk)
+        if sequence.last_value >= 999_999:
+            raise RuntimeError("当日订单编号流水号已耗尽")
+        sequence.last_value += 1
+        sequence.save(update_fields=["last_value", "updated_at"])
+        serial = sequence.last_value
+    body = f"{prefix}{date_key}{serial:06d}"
+    return f"{body}{_order_no_check_digits(body)}"
 
 
 class Order(models.Model):
@@ -22,11 +74,12 @@ class Order(models.Model):
         EXPIRED = "EXPIRED", "已过期"
 
     id = models.BigAutoField(primary_key=True, db_comment="订单自增主键")
-    order_no = models.UUIDField(
-        default=uuid.uuid4,
+    order_no = models.CharField(
+        max_length=64,
         unique=True,
         editable=False,
-        db_comment="对外订单业务 UUID",
+        default=generate_order_no,
+        db_comment="对外订单业务编号，格式为前缀+YYYYMMDD+六位流水+两位校验位；旧记录保留原 UUID",
     )
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,

@@ -78,6 +78,8 @@
 ### 6.2 当前本地媒体存储
 
 - `[DESIGN]` 媒体文件当前写入 `MEDIA_ROOT`，数据库只保存生成的存储键和内容哈希；存储目录不提交 Git。
+- `[DESIGN]` APK 发布由管理员权限控制，上传校验扩展名、ZIP 结构和 `AndroidManifest.xml`，保存 SHA-256；公开下载链接不暴露服务端存储路径。
+- `[DESIGN]` APK 下载响应设置附件 MIME 和 `X-Content-Type-Options`，不执行上传文件内容；生产可切换到 Nginx 或对象存储直链以降低应用带宽压力。
 - `[DESIGN]` 上传文件的客户端 MIME/文件名不作为事实，服务端解码真实图片后重新编码，只保留单帧 JPEG/PNG/WebP。
 - `[DESIGN]` 重新编码会移除 EXIF/GPS 等元数据；文件大小、尺寸、像素量和格式均有限制。
 - `[DESIGN]` 媒体内容接口要求 Bearer 认证并校验所有者或 `is_staff`，响应禁止公共缓存。

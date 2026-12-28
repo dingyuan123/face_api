@@ -232,7 +232,7 @@ class AdminCommissionTrendsResponseSerializer(serializers.Serializer):
 class AdminCommissionDetailSerializer(serializers.Serializer):
     """订单佣金明细。"""
 
-    order_no = serializers.UUIDField(help_text="订单 UUID")
+    order_no = serializers.CharField(help_text="订单编号，兼容旧订单 UUID")
     provider_public_id = serializers.UUIDField(help_text="服务者用户 UUID")
     order_amount_minor = serializers.IntegerField(help_text="订单金额，单位为分")
     commission_rate_bps = serializers.IntegerField(
@@ -781,7 +781,7 @@ class AdminUserDetailResponseSerializer(serializers.Serializer):
 class AdminUserOrderResponseSerializer(serializers.Serializer):
     """用户关联订单管理摘要。"""
 
-    order_no = serializers.UUIDField(help_text="订单 UUID")
+    order_no = serializers.CharField(help_text="订单编号，兼容旧订单 UUID")
     role = serializers.CharField(help_text="目标用户参与角色：CUSTOMER 或 PROVIDER")
     status = serializers.CharField(help_text="订单状态")
     service_title = serializers.CharField(help_text="服务名称")

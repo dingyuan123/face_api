@@ -39,7 +39,11 @@ class Review(models.Model):
         editable=False,
         db_comment="对外评价 UUID",
     )
-    order_no = models.UUIDField(unique=True, db_comment="关联订单业务 UUID")
+    order_no = models.CharField(
+        max_length=64,
+        unique=True,
+        db_comment="关联订单业务编号，兼容旧订单 UUID",
+    )
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,

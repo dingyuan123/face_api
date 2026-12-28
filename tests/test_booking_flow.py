@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import timedelta
 from decimal import Decimal
@@ -21,7 +22,7 @@ from backend.locations.services import build_location_selection_token
 from backend.media.models import MediaAsset
 from backend.messaging.models import Conversation, Message
 from backend.messaging.services import ensure_order_paid_conversation
-from backend.orders.models import Order, OrderScheduleSlot
+from backend.orders.models import Order, OrderNumberSequence, OrderScheduleSlot, generate_order_no
 from backend.orders.services import (
     cancel_order,
     create_order,
@@ -824,3 +825,16 @@ def test_provider_public_profile_and_review_window_are_enforced() -> None:
     assert order_detail.json()["data"]["progress"]["review_status_text"] == "评价已结束"
     assert order_detail.json()["data"]["progress"]["can_review"] is False
     assert order_detail.json()["data"]["progress"]["next_action"]["action"] == "VIEW"
+
+
+def test_order_number_uses_readable_daily_sequence_and_check_digits() -> None:
+    first = generate_order_no()
+    second = generate_order_no()
+
+    assert re.fullmatch(r"JML\d{8}\d{6}\d{2}", first)
+    assert re.fullmatch(r"JML\d{8}\d{6}\d{2}", second)
+    assert first[:3] == second[:3] == "JML"
+    assert first[3:11] == second[3:11]
+    assert int(second[11:17]) == int(first[11:17]) + 1
+    assert first[-2:].isdigit() and second[-2:].isdigit()
+    assert OrderNumberSequence.objects.get(date_key=first[3:11]).last_value == int(second[11:17])

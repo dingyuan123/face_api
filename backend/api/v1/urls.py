@@ -31,6 +31,7 @@ urlpatterns = [
     path("", include("backend.accounts.api.urls")),
     path("", include("backend.identity.api.urls")),
     path("", include("backend.media.api.urls")),
+    path("", include("backend.appreleases.api.urls")),
     path("", include("backend.wallets.api.urls")),
     path("", include("backend.catalog.api.urls")),
     path("", include("backend.content.api.urls")),

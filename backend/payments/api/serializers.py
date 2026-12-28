@@ -9,7 +9,7 @@ class PaymentDetailSerializer(serializers.Serializer):
     """当前用户支付单安全查询响应。"""
 
     payment_no = serializers.UUIDField(help_text="支付单 UUID")
-    order_no = serializers.UUIDField(help_text="关联订单 UUID")
+    order_no = serializers.CharField(help_text="关联订单编号，兼容旧订单 UUID")
     payment_method = serializers.ChoiceField(
         choices=["BALANCE", "WECHAT_APP", "ALIPAY_APP"],
         help_text="支付方式",

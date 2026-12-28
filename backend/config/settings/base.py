@@ -66,6 +66,7 @@ INSTALLED_APPS = [
     "backend.payouts",
     "backend.providers",
     "backend.media",
+    "backend.appreleases",
     "backend.locations",
     "backend.legal",
     "backend.messaging",
@@ -221,6 +222,7 @@ MEDIA_ROOT = Path(
 H5_ROOT = Path(get_text("H5_ROOT", str(PROJECT_ROOT / "h5")) or PROJECT_ROOT / "h5")
 MEDIA_URL = get_text("MEDIA_URL", "/api/v1/media/") or "/api/v1/media/"
 MEDIA_MAX_UPLOAD_BYTES = get_int("MEDIA_MAX_UPLOAD_BYTES", 5 * 1024 * 1024)
+APP_RELEASE_MAX_UPLOAD_BYTES = get_int("APP_RELEASE_MAX_UPLOAD_BYTES", 500 * 1024 * 1024)
 MOMENT_VIDEO_MAX_UPLOAD_BYTES = get_int(
     "MOMENT_VIDEO_MAX_UPLOAD_BYTES",
     200 * 1024 * 1024,
@@ -404,6 +406,7 @@ REFERRAL_REWARD_FUNDING_CAP_TO_PLATFORM_FEE = get_bool(
     True,
 )
 REFERRAL_VISIT_RETENTION_DAYS = get_int("REFERRAL_VISIT_RETENTION_DAYS", 180)
+ORDER_NO_PREFIX = get_text("ORDER_NO_PREFIX", "JML") or "JML"
 SCHEDULE_DEFAULT_TIMEZONE = (
     get_text("SCHEDULE_DEFAULT_TIMEZONE", "Asia/Shanghai") or "Asia/Shanghai"
 )

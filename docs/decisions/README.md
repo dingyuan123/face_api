@@ -84,4 +84,6 @@
 - `0058-completed-sales-and-home-favorite-state.md`：完成订单累计销量和首页服务者收藏状态。
 - `0059-video-moment-mvp.md`：视频动态 MP4 上传、独立封面和先审后发 MVP。
 - `0060-universal-login-code.md`：万能登录/注册验证码、来源审计和生产启用边界。
+- `0061-human-readable-order-number.md`：可读订单编号模板、每日流水和旧订单兼容。
+- `0062-apk-release-hosting.md`：APK 发布托管、稳定下载链接和管理端上传审计。
 

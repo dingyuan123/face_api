@@ -65,7 +65,7 @@ class CouponRedemptionResponseSerializer(serializers.Serializer):
     redemption_no = serializers.UUIDField(help_text="优惠券核销记录 UUID")
     coupon_no = serializers.UUIDField(help_text="用户优惠券 UUID")
     coupon_name = serializers.CharField(help_text="优惠券展示名称")
-    order_no = serializers.CharField(help_text="关联订单业务 UUID")
+    order_no = serializers.CharField(help_text="关联订单业务编号")
     status = serializers.CharField(help_text="核销状态")
     status_text = serializers.CharField(help_text="核销状态中文含义")
     currency = serializers.CharField(help_text="金额币种")

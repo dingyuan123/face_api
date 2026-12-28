@@ -274,7 +274,7 @@ class CouponRedemption(models.Model):
         related_name="coupon_redemptions",
         db_comment="使用优惠券的订单用户",
     )
-    order_no = models.CharField(max_length=64, db_comment="关联预约订单业务 UUID")
+    order_no = models.CharField(max_length=64, db_comment="关联预约订单业务编号")
     status = models.CharField(
         max_length=32,
         choices=Status.choices,

@@ -71,6 +71,7 @@ urlpatterns = [
     path("", include("backend.coupons.api.admin_urls")),
     path("", include("backend.memberships.api.admin_urls")),
     path("", include("backend.support.api.admin_urls")),
+    path("", include("backend.appreleases.api.admin_urls")),
     path(
         "analytics/overview/",
         AdminAnalyticsOverviewView.as_view(),
@@ -253,17 +254,17 @@ urlpatterns = [
     path("providers/", AdminProviderListView.as_view(), name="admin-v1-providers"),
     path("orders/", AdminOrderListView.as_view(), name="admin-v1-orders"),
     path(
-        "orders/<uuid:order_no>/",
-        AdminOrderDetailView.as_view(),
-        name="admin-v1-order-detail",
-    ),
-    path(
         "orders/export/",
         AdminOrderExportView.as_view(),
         name="admin-v1-order-export",
     ),
     path(
-        "orders/<uuid:order_no>/cancel/",
+        "orders/<str:order_no>/",
+        AdminOrderDetailView.as_view(),
+        name="admin-v1-order-detail",
+    ),
+    path(
+        "orders/<str:order_no>/cancel/",
         AdminOrderCancelView.as_view(),
         name="admin-v1-order-cancel",
     ),

@@ -12,7 +12,7 @@ from backend.reviews.api.views import (
 )
 
 urlpatterns = [
-    path("orders/<uuid:order_no>/reviews/", OrderReviewView.as_view(), name="order-reviews"),
+    path("orders/<str:order_no>/reviews/", OrderReviewView.as_view(), name="order-reviews"),
     path("me/reviews/", MyReviewsView.as_view(), name="my-reviews"),
     path(
         "provider-reviews/",

@@ -100,6 +100,7 @@
 - `[DESIGN]` API 金额统一 `currency` + `amount_minor`（CNY 最小单位分），例如 `{"currency":"CNY","amount_minor":9900}`；禁止 Float 和隐式元/分转换。
 - `[DESIGN]` 内部数据库金额统一 `BIGINT` 分；百分比/比例用 `basis_points` 或 `rate_bp` 整数。
 - `[DESIGN]` 公共资源使用不可枚举的 `public_id`（UUID），业务单号使用带前缀的 `order_no/payment_no/refund_no`。
+- `[DESIGN][2026-12-24]` 新订单编号格式为 `JML+YYYYMMDD+6位流水+2位校验位`，例如 `JML2026122400012327`；`order_no` 接口路径和响应均返回该字符串，旧订单继续兼容 UUID 字符串。
 - `[DESIGN]` 客户端传入 `client_request_id` 时必须按用户、接口和请求体哈希做幂等。
 
 ## 6. 认证和授权
@@ -585,3 +586,11 @@
 - `[DESIGN][2026-12-21]` 退款/过期订单仍可通过历史订单接口查询；`GET /api/v1/orders/?view=ACTIVE` 不返回 `REFUNDED/EXPIRED/CANCELED`。
 - `[DESIGN]` 聊天会话返回 `status/close_reason`，退款或过期后为 `CLOSED`；系统消息通知双方“已退款/已过期”。
 - `[DESIGN]` 前端订单卡片应根据 `status/status_text` 显示“已退款/已过期”，不要只依赖订单是否出现在活跃列表中。
+
+## 39. APK 发布托管接口
+
+- `[DESIGN]` 管理端 `GET/POST /admin/v1/app-releases/` 查看和上传 APK；上传字段为 `version_name/version_code/release_notes/is_active/file`，支持 `Idempotency-Key`。
+- `[DESIGN]` 管理端 `GET/PATCH /admin/v1/app-releases/{release_no}/` 查询和修改发布状态；修改必须提交 `expected_version`。
+- `[DESIGN]` 公开端 `GET /api/v1/app-releases/latest/`、`GET /api/v1/app-releases/{release_no}/` 返回版本、SHA-256、文件大小和 `download_url`。
+- `[DESIGN]` 公开端 `GET /api/v1/app-releases/latest/download/` 和 `GET /api/v1/app-releases/{release_no}/download/` 直接返回 APK 文件，设置 `application/vnd.android.package-archive` 和附件下载头。
+- `[DESIGN]` APK 保存在服务端 `app-releases/` 存储目录，不暴露原始存储路径；历史版本停用后不再出现在 latest，但指定版本下载链接保留。
