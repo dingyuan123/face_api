@@ -13,15 +13,15 @@ from backend.legal.services import extract_title, markdown_to_safe_html
 DOCUMENTS = {
     "terms": {
         "filename": "user-agreement.md",
-        "title": "见面聊用户服务协议",
+        "title": "见面聊Mate用户服务协议",
     },
     "privacy": {
         "filename": "privacy-policy.md",
-        "title": "见面聊用户隐私政策",
+        "title": "见面聊Mate用户隐私政策",
     },
     "order_terms": {
         "filename": "order-terms.md",
-        "title": "见面聊下单须知与取消退款规则",
+        "title": "见面聊Mate下单须知与取消退款规则",
     },
 }
 
